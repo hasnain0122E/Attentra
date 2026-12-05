@@ -211,13 +211,16 @@ export function promptDifficultyScore(text: string): number {
  * @param taskType         Classified task type
  * @param maxTokens        Requested maximum output tokens
  * @param text             Optional request text; enables the difficulty signal
+ * @param difficultyOverride Optional 0–1 difficulty from a learned classifier;
+ *                         used instead of the keyword difficulty signal
  */
 export function classifyComplexity(
   totalCharacters: number,
   messageCount: number,
   taskType: RoutingTaskType,
   maxTokens?: number,
-  text?: string
+  text?: string,
+  difficultyOverride?: number
 ): ComplexityResult {
   const cScore = contentLengthScore(totalCharacters);
   const mScore = messageCountScore(messageCount);
@@ -228,7 +231,12 @@ export function classifyComplexity(
   const structural = (cScore + mScore + tBase.baseScore + oScore) / 4;
 
   // Intent score — only when text is supplied
-  const dScore = text !== undefined ? promptDifficultyScore(text) : undefined;
+  const dScore =
+    difficultyOverride !== undefined && Number.isFinite(difficultyOverride)
+      ? Math.max(0, Math.min(1, difficultyOverride))
+      : text !== undefined
+        ? promptDifficultyScore(text)
+        : undefined;
   const intent =
     dScore !== undefined ? 0.4 * tBase.baseScore + 0.6 * dScore : 0;
 

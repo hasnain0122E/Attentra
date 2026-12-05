@@ -51,6 +51,7 @@ import {
 } from "./fallback";
 import { explainDecision } from "./explanations";
 import { resolvePolicy } from "./policies";
+import { applyEmbeddingClassifier } from "./classifier-runtime";
 import { loadRoutingCandidates } from "./database";
 import { persistRoutingDecision } from "./persistence";
 
@@ -122,7 +123,8 @@ function executeRoutingPipeline(
   const analysis = analyzeRequest(
     request.messages,
     request.taskTypeHint,
-    request.maxTokens
+    request.maxTokens,
+    request.difficultyHint
   );
 
   // 2. Resolve routing policy
@@ -298,9 +300,13 @@ export async function routeWithDatabase(
       return result;
     }
 
-    // 3. Run pure routing pipeline
+    // 3. Optional embedding classifier (ROUTING_CLASSIFIER_MODE; off by
+    //    default). Falls back to the unchanged request on any failure.
+    const classified = await applyEmbeddingClassifier(request);
+
+    // 4. Run pure routing pipeline
     return executeRoutingPipeline(
-      request,
+      classified,
       candidates,
       options?.policy
     );
