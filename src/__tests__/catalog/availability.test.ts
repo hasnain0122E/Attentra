@@ -9,6 +9,7 @@ import {
 
 const rejected = {
   modelId: "m1",
+  providerId: "openai",
   success: false,
   error: {
     code: "MODEL_UNAVAILABLE",
@@ -59,6 +60,25 @@ describe("holdRejectedModels", () => {
       where: { id: "m1" },
       data: expect.objectContaining({ active: false, unavailableAt: expect.any(Date), unavailableReason: expect.stringContaining("no longer available") }),
     });
+  });
+
+  it("never holds Gemini models by default, so fallback stays demonstrable", async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const prisma = { model: { updateMany } } as unknown as PrismaClient;
+
+    const held = await holdRejectedModels(prisma, [{ ...rejected, providerId: "google" }]);
+
+    expect(held).toBe(0);
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("holds Gemini models when the exemption is turned off", async () => {
+    vi.stubEnv("MODEL_HOLD_EXEMPT_PROVIDERS", "");
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const prisma = { model: { updateMany } } as unknown as PrismaClient;
+
+    await expect(holdRejectedModels(prisma, [{ ...rejected, providerId: "google" }])).resolves.toBe(1);
+    vi.unstubAllEnvs();
   });
 
   it("never throws when the database fails", async () => {

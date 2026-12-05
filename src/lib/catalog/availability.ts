@@ -7,6 +7,9 @@
  * trusted access). The only reliable signal is the provider rejecting a
  * real request with "model not found".
  *
+ * Only "model not found" counts: quota, rate-limit and authentication
+ * errors never put a model on hold.
+ *
  * When that happens the model is put on hold: deactivated, with the time
  * and reason stored. Pricing and catalog syncs leave a held model inactive
  * until the hold expires, after which the next sync lets it back in for
@@ -19,8 +22,21 @@ import type { PrismaClient } from "@prisma/client";
 /** How long a rejected model stays out of routing before it is retried. */
 export const UNAVAILABLE_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * Providers whose rejected models are never put on hold. Google is exempt
+ * by default: its key can be deliberately left unpaid so that Gemini
+ * failures demonstrate the fallback chain, which needs Gemini models to
+ * stay routable. Override with MODEL_HOLD_EXEMPT_PROVIDERS (comma list,
+ * empty string to exempt none).
+ */
+export function holdExemptProviders(): Set<string> {
+  const raw = process.env.MODEL_HOLD_EXEMPT_PROVIDERS ?? "google";
+  return new Set(raw.split(",").map((p) => p.trim().toLowerCase()).filter(Boolean));
+}
+
 interface AttemptLike {
   modelId: string;
+  providerId?: string;
   success: boolean;
   error?: { code?: string; message?: string };
 }
@@ -55,7 +71,10 @@ export async function holdRejectedModels(
   prisma: PrismaClient,
   attempts: AttemptLike[],
 ): Promise<number> {
-  const rejected = attempts.filter(isProviderModelRejection);
+  const exempt = holdExemptProviders();
+  const rejected = attempts.filter(
+    (a) => isProviderModelRejection(a) && !exempt.has((a.providerId ?? "").toLowerCase()),
+  );
   if (rejected.length === 0) return 0;
 
   try {
