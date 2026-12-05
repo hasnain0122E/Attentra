@@ -10,7 +10,7 @@
  * Parameter policy (no silent drops):
  *   - Supported:      model, messages, max_tokens / max_completion_tokens,
  *                     temperature, plus Attentra fields (maxTokens,
- *                     taskTypeHint, policy, requestId)
+ *                     taskTypeHint, policy, requestId, regenerate_of)
  *   - Default-only:   stream=false, n=1, top_p=1, frequency_penalty=0,
  *                     presence_penalty=0, logprobs=false, tool_choice="none",
  *                     modalities=["text"], response_format={type:"text"}
@@ -37,6 +37,8 @@ export interface ChatCompletionRequest {
   taskTypeHint?: string;
   policy?: string;
   requestId?: string;
+  /** Earlier request this one regenerates (implicit negative feedback). */
+  regenerateOf?: string;
 }
 
 /** Machine-readable validation failure category. */
@@ -115,6 +117,7 @@ const HANDLED = new Set([
   "taskTypeHint",
   "policy",
   "requestId",
+  "regenerate_of",
 ]);
 
 // ─────────────────────────────────────────────────────
@@ -348,6 +351,15 @@ export function validateChatRequest(body: unknown):
     }
   }
 
+  let regenerateOf: string | undefined;
+  if ("regenerate_of" in b && b.regenerate_of != null) {
+    if (typeof b.regenerate_of !== "string" || b.regenerate_of.length === 0 || b.regenerate_of.length > 100) {
+      errors.push("'regenerate_of' must be a request id string");
+    } else {
+      regenerateOf = b.regenerate_of;
+    }
+  }
+
   if (errors.length > 0) {
     return { valid: false, errors, code: "invalid_value" };
   }
@@ -362,6 +374,7 @@ export function validateChatRequest(body: unknown):
       taskTypeHint,
       policy,
       requestId,
+      ...(regenerateOf !== undefined && { regenerateOf }),
     },
   };
 }

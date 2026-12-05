@@ -193,3 +193,18 @@
 - [ ] Persist structured messages for full role-aware context (needs approval)
 
 Report: `docs/PHASE_3C_DEVELOPER_DOCS_AND_REQUEST_TRANSPARENCY.md`
+
+---
+
+## Self-improving routing — Step 1: outcomes + real latency (2026-12-03)
+
+- [x] `ExecutionAttempt` + `RequestOutcome` tables (migration `20261203000000_add_routing_outcomes`)
+- [x] Implicit signals recorded per request: errored, fallback, truncated, content filtered, regenerated
+- [x] `POST /api/v1/feedback` (owner-scoped thumbs up/down + comment)
+- [x] `regenerate_of` on `/api/v1/chat/completions`; Playground Good / Bad / Regenerate
+- [x] Rolling 7-day per-model median latency + error rate, blended with catalog prior
+- [x] Stopgap: complexity reads prompt difficulty, so short hard prompts are no longer always LOW
+- [ ] Step 2: graded eval set + LLM judge
+- [ ] Step 3: embedding classifier
+- [ ] Step 4: quality predictor (cheapest model above a bar)
+- [ ] Step 5: contextual bandit

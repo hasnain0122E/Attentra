@@ -28,6 +28,8 @@
 
 import { prisma } from "@/lib/prisma";
 import type { ModelCandidate } from "./types";
+import { applyObservedPerformance } from "./performance";
+import { loadModelPerformanceStats } from "./performance-store";
 
 /**
  * Supported execution providers.
@@ -135,8 +137,12 @@ export async function loadRoutingCandidates(): Promise<CandidateLoadResult> {
       });
     }
 
+    // Replace catalog latency guesses with real rolling statistics
+    // (blended with the catalog prior while samples are few).
+    const stats = await loadModelPerformanceStats();
+
     return {
-      candidates,
+      candidates: applyObservedPerformance(candidates, stats),
       totalActiveModels,
       modelsWithoutPricing,
     };

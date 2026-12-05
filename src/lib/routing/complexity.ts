@@ -11,6 +11,15 @@
  * - Number of messages in the request
  * - Task type inherent complexity
  * - Requested output size (maxTokens)
+ * - Prompt difficulty markers (when the request text is provided)
+ *
+ * Structural score = equal-weight average of the first four signals.
+ * Intent score     = 40% task type + 60% difficulty (text only).
+ * Final score      = max(structural, intent).
+ *
+ * Without the intent score, any short single-turn prompt scored at most
+ * ~0.30 against a 0.35 LOW cutoff, so "prove X rigorously" routed like
+ * "hi". Callers that pass no text get exactly the structural score.
  *
  * This module is fully deterministic and does not use ML or LLMs.
  * The architecture allows future replacement with a learned classifier
@@ -114,6 +123,77 @@ function calculateConfidence(score: number, taskConfidence: number): number {
 }
 
 // ─────────────────────────────────────────────────────
+// PROMPT DIFFICULTY (stopgap until the embedding classifier)
+// ─────────────────────────────────────────────────────
+
+/**
+ * Markers of tasks that small models tend to get wrong.
+ * Each distinct match adds DIFFICULTY_MARKER_WEIGHT (capped).
+ */
+const DIFFICULTY_MARKERS: RegExp[] = [
+  /\bprove\b|\bproof\b/,
+  /\bderive\b|\bderivation\b/,
+  /\brigorous(ly)?\b|\bformal(ly)?\b/,
+  /\bstep[- ]by[- ]step\b/,
+  /\boptimi[sz]e\b|\boptimal\b/,
+  /\btrade-?offs?\b/,
+  /\bedge cases?\b|\bcorner cases?\b/,
+  /\bconcurren(t|cy)\b|\bthread[- ]safe\b|\brace conditions?\b|\bdeadlock\b/,
+  /\bdistributed\b|\bscalab(le|ility)\b|\bfault[- ]toleran(t|ce)\b/,
+  /\barchitect(ure)?\b|\bsystem design\b|\bdesign an?\b/,
+  /\btime complexity\b|\bbig[- ]o\b|\bo\([^)]*\)/,
+  /\bsecurity\b|\bvulnerabilit(y|ies)\b|\bthreat model\b/,
+  /\btheorem\b|\blemma\b|\bintegral\b|\bderivative\b|\beigen\w*\b|\bprobability\b/,
+  /\bdebug\b.*\b(intermittent|production|memory leak)\b|\bmemory leak\b/,
+  /\bmulti-?step\b|\bplan (out|for)\b/,
+  /\bcompare\b.*\b(and|vs\.?|versus)\b/,
+];
+
+const DIFFICULTY_MARKER_WEIGHT = 0.2;
+const DIFFICULTY_MARKER_CAP = 0.8;
+
+/**
+ * Score prompt difficulty on a 0–1 scale from surface features.
+ *
+ * - Hard-task markers (prove, optimize, trade-offs, concurrency, …)
+ * - Code blocks
+ * - Several questions in one prompt
+ * - A list of requirements (3+ numbered or bulleted lines)
+ * - Explicit constraints (must, without using, ensure, …)
+ * - Math notation
+ */
+export function promptDifficultyScore(text: string): number {
+  if (!text) return 0;
+  const lower = text.toLowerCase();
+  let score = 0;
+
+  let markers = 0;
+  for (const marker of DIFFICULTY_MARKERS) {
+    if (marker.test(lower)) markers++;
+  }
+  score += Math.min(markers * DIFFICULTY_MARKER_WEIGHT, DIFFICULTY_MARKER_CAP);
+
+  if (/```/.test(text)) score += 0.15;
+
+  const questions = (text.match(/\?/g) ?? []).length;
+  if (questions >= 2) score += 0.1;
+
+  const listLines = text
+    .split(/\n/)
+    .filter((line) => /^\s*(\d+[.)]|[-*•])\s+\S/.test(line)).length;
+  if (listLines >= 3) score += 0.15;
+
+  const constraints = (
+    lower.match(/\b(must|must not|should not|without using|ensure|at most|at least|no more than|exactly)\b/g) ?? []
+  ).length;
+  if (constraints >= 2) score += 0.1;
+
+  if (/\\(frac|sum|int|sqrt)|[∑∫√≤≥≠]|\^\d/.test(text)) score += 0.1;
+
+  return Math.round(Math.min(score, 1) * 100) / 100;
+}
+
+// ─────────────────────────────────────────────────────
 // PUBLIC API
 // ─────────────────────────────────────────────────────
 
@@ -130,20 +210,29 @@ function calculateConfidence(score: number, taskConfidence: number): number {
  * @param messageCount     Number of messages in the request
  * @param taskType         Classified task type
  * @param maxTokens        Requested maximum output tokens
+ * @param text             Optional request text; enables the difficulty signal
  */
 export function classifyComplexity(
   totalCharacters: number,
   messageCount: number,
   taskType: RoutingTaskType,
-  maxTokens?: number
+  maxTokens?: number,
+  text?: string
 ): ComplexityResult {
   const cScore = contentLengthScore(totalCharacters);
   const mScore = messageCountScore(messageCount);
   const tBase = TASK_BASE_COMPLEXITY[taskType];
   const oScore = outputSizeScore(maxTokens);
 
-  // Weighted combination (equal weights)
-  const score = (cScore + mScore + tBase.baseScore + oScore) / 4;
+  // Structural score (equal weights) — unchanged legacy behaviour
+  const structural = (cScore + mScore + tBase.baseScore + oScore) / 4;
+
+  // Intent score — only when text is supplied
+  const dScore = text !== undefined ? promptDifficultyScore(text) : undefined;
+  const intent =
+    dScore !== undefined ? 0.4 * tBase.baseScore + 0.6 * dScore : 0;
+
+  const score = Math.max(structural, intent);
   const complexity = scoreToLevel(score);
   const confidence = calculateConfidence(score, tBase.baseConfidence);
 
@@ -155,6 +244,7 @@ export function classifyComplexity(
       messageCountScore: mScore,
       taskScore: tBase.baseScore,
       outputScore: oScore,
+      ...(dScore !== undefined && { difficultyScore: dScore }),
     },
   };
 }
