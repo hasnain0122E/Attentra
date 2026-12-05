@@ -55,7 +55,9 @@ import { loadRoutingCandidates } from "../src/lib/routing/database";
 import { route } from "../src/lib/routing/router";
 import type { ModelCandidate } from "../src/lib/routing/types";
 
-const DEFAULT_MAX_TOKENS = 1024;
+// Reasoning models (gpt-5 family) spend part of the output budget on hidden
+// reasoning; 1024 left some answers empty.
+const DEFAULT_MAX_TOKENS = 4096;
 const JUDGE_MAX_TOKENS = 200;
 
 // ── CLI ────────────────────────────────────────────
@@ -170,6 +172,8 @@ async function main() {
     });
   }
 
+  const warnedJudges = new Set<string>();
+
   async function grade(item: EvalItem, r: EvalResult): Promise<void> {
     if (!judge || !r.success || !r.answer) return;
     const scores: Record<string, number> = {};
@@ -183,6 +187,10 @@ async function main() {
         ],
         JUDGE_MAX_TOKENS,
       );
+      if (!res.success && !warnedJudges.has(j.modelIdentifier)) {
+        warnedJudges.add(j.modelIdentifier);
+        console.warn(`Judge ${j.modelIdentifier} failed: ${res.error?.code ?? "unknown"} ${res.error?.message ?? ""}`);
+      }
       const verdict = res.success ? parseJudgeVerdict(res.content) : null;
       if (verdict) {
         scores[j.modelIdentifier] = verdict.score;
@@ -219,9 +227,10 @@ async function main() {
         modelId: model.modelId,
         modelIdentifier: model.modelIdentifier,
         providerId: model.providerId,
-        success: res.success,
+        // An empty answer is a failure, not an ungradable success.
+        success: res.success && Boolean(res.content?.trim()),
         answer: res.content,
-        errorCode: res.error?.code,
+        errorCode: res.error?.code ?? (res.success && !res.content?.trim() ? "EMPTY_ANSWER" : undefined),
         inputTokens,
         outputTokens,
         latencyMs: res.latencyMs,
@@ -241,6 +250,17 @@ async function main() {
 
   // Last line per key wins (resume appends).
   const results = [...done.values()];
+
+  if (judge) {
+    const answered = results.filter((r) => r.success);
+    const graded = answered.filter((r) => r.score !== undefined);
+    console.log(`Graded ${graded.length}/${answered.length} successful answers`);
+    if (answered.length > 0 && graded.length === 0) {
+      writeFileSync(resultsPath, results.map((r) => JSON.stringify(r)).join("\n") + "\n");
+      console.error("No answer was graded: every judge call failed. Check the judge models and their API keys.");
+      process.exit(1);
+    }
+  }
   writeFileSync(resultsPath, results.map((r) => JSON.stringify(r)).join("\n") + "\n");
 
   // ── Policies ──

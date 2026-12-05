@@ -29,6 +29,25 @@ const DEFAULT_MAX_TOKENS = 1024;
  * Separate system messages and convert to Anthropic format.
  * Anthropic requires system prompt as a separate string parameter.
  */
+/**
+ * Whether a Claude model still accepts sampling parameters (temperature).
+ *
+ * Claude 4.7 and every later model (Opus 4.7/4.8/5/5.5, Sonnet 5/5.5,
+ * Haiku 5.5, Fable) reject `temperature` with a 400, so it is only sent to
+ * older models: the Claude 3 family and Claude 4.0 through 4.6.
+ */
+export function acceptsSamplingParams(modelId: string): boolean {
+  const id = modelId.toLowerCase();
+  // Claude 3 family: claude-3-..., claude-3-5-..., claude-3-7-...
+  if (/^claude-3([-.]|$)/.test(id)) return true;
+  // Newer naming: claude-<tier>-<major>[-<minor>][-<date>]
+  const m = /^claude-[a-z]+-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id);
+  if (!m) return false;
+  const major = Number(m[1]);
+  const minor = m[2] !== undefined ? Number(m[2]) : 0;
+  return major < 4 || (major === 4 && minor <= 6);
+}
+
 function toAnthropicFormat(messages: Message[]): {
   system?: string;
   messages: Anthropic.MessageParam[];
@@ -210,7 +229,8 @@ export class AnthropicProvider implements AIProvider {
         messages,
         ...(system && { system }),
         // Anthropic accepts 0–1; the OpenAI-compatible API accepts 0–2.
-        ...(request.temperature !== undefined && {
+        // Newer Claude models reject temperature, so it is dropped for them.
+        ...(request.temperature !== undefined && acceptsSamplingParams(modelId) && {
           temperature: Math.min(request.temperature, 1),
         }),
       });

@@ -118,6 +118,17 @@ describe("Anthropic Execution Adapter", () => {
     expect(result.actualCost).toBeUndefined();
   });
 
+  it("A2. drops temperature for Claude models that reject it", async () => {
+    mockCreate.mockResolvedValue(mockSuccessResponse());
+
+    const adapter = createAnthropicAdapter();
+    await adapter.execute(makeRequest({ modelIdentifier: "claude-sonnet-5" }));
+
+    const body = mockCreate.mock.calls[0][0] as Record<string, unknown>;
+    expect(body.model).toBe("claude-sonnet-5");
+    expect(body).not.toHaveProperty("temperature");
+  });
+
   it("B. moves the system message to the top-level system parameter", async () => {
     mockCreate.mockResolvedValue(mockSuccessResponse());
 
