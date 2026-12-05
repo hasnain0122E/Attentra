@@ -16,12 +16,27 @@
  */
 
 import { PrismaClient } from "@prisma/client";
-import type { PricingSource, SyncResult, PricingChangeResult } from "./types";
+import type { PricingSource, SyncResult, PricingChangeResult, NormalizedModelPricing } from "./types";
 import { detectPricingChange, applyPricingChange, createModelWithSnapshot } from "./detector";
 
 import { OpenAIPricingSource } from "./sources/openai";
 import { AnthropicPricingSource } from "./sources/anthropic";
 import { GooglePricingSource } from "./sources/google";
+import { isOnUnavailableHold } from "@/lib/catalog/availability";
+
+/**
+ * Reject prices that cannot be right for a chat model. Output tokens are
+ * never cheaper than input tokens on any provider's chat models, so an
+ * inverted pair means the page layout changed and a column was misread.
+ * The model keeps its last verified price instead.
+ */
+export function isPlausiblePricing(model: NormalizedModelPricing): boolean {
+  const { inputPricePer1k: input, outputPricePer1k: output } = model;
+  if (!Number.isFinite(input) || !Number.isFinite(output)) return false;
+  if (input < 0 || output < 0) return false;
+  if (input === 0 && output === 0) return false;
+  return output >= input;
+}
 
 /**
  * All registered pricing sources.
@@ -79,12 +94,25 @@ async function syncProvider(
     });
 
     // 4. Process each model from the fetched pricing
-    for (const fetchedModel of result.models) {
+    for (const parsedModel of result.models) {
+      if (!isPlausiblePricing(parsedModel)) {
+        console.warn(
+          `[pricing-sync] ${source.providerName}: skipped ${parsedModel.modelIdentifier} ` +
+            `(implausible prices: input ${parsedModel.inputPricePer1k}/1K, output ${parsedModel.outputPricePer1k}/1K)`
+        );
+        continue;
+      }
       modelsSynced++;
 
       const existingDbModel = existingModels.find(
-        (m) => m.modelIdentifier === fetchedModel.modelIdentifier
+        (m) => m.modelIdentifier === parsedModel.modelIdentifier
       ) ?? null;
+
+      // A model the provider rejected stays inactive until its hold expires.
+      const fetchedModel =
+        existingDbModel && isOnUnavailableHold(existingDbModel)
+          ? { ...parsedModel, active: false }
+          : parsedModel;
 
       const change = detectPricingChange(existingDbModel, fetchedModel);
       changes.push(change);

@@ -106,7 +106,10 @@ function normalizeError(error: unknown): AttentraProviderError {
 
   // Model not found
   if (lowerMsg.includes("404") || lowerMsg.includes("not found") || lowerMsg.includes("model")) {
-    if (lowerMsg.includes("model") && lowerMsg.includes("not found")) {
+    if (
+      lowerMsg.includes("model") &&
+      (lowerMsg.includes("not found") || lowerMsg.includes("no longer available"))
+    ) {
       return new AttentraProviderError(
         "MODEL_NOT_FOUND",
         PROVIDER_ID,

@@ -26,6 +26,8 @@ import {
   parseMarkdownTables,
   extractDollarAmount,
   per1MtoPer1K,
+  findColumn,
+  type MarkdownTable,
 } from "./markdown-parser";
 import { isChatFamilyModelId, classifyModelProfile } from "@/lib/catalog/profiles";
 
@@ -155,39 +157,78 @@ function openAIBaseEntry(modelId: string): NormalizedModelPricing {
   };
 }
 
+/** Price columns of one pricing table, located by header name. */
+interface PriceColumns {
+  model: number;
+  input: number;
+  output: number;
+  cached: number;
+}
+
+/**
+ * Locate the model, input, output and cached-input columns by header.
+ * When a table has short- and long-context columns, the first match
+ * (short context) is the standard rate. Returns null for tables that are
+ * not token-price tables (images, realtime, transcription, tools...).
+ */
+function priceColumns(table: MarkdownTable): PriceColumns | null {
+  const headers = table.headers;
+  if (headers.some((h) => /modality|training|use case|active rate/i.test(h))) return null;
+
+  const model = findColumn(headers, /^model$/i);
+  const input = findColumn(headers, /input/i, /cache/i);
+  const output = findColumn(headers, /output/i);
+  const cached = findColumn(headers, /cached input|cache hit/i);
+
+  if (model === -1 || input === -1 || output === -1) return null;
+  return { model, input, output, cached };
+}
+
+/** Same column layout → same table family (e.g. long vs short headers). */
+function headerSignature(table: MarkdownTable): string {
+  return table.headers.map((h) => h.trim().toLowerCase()).join("|");
+}
+
 /**
  * Parse the OpenAI pricing markdown and extract model pricing.
  *
  * Recognizes every chat / text-generation model listed in the standard,
  * batch and specialized pricing tables — new models become priced
  * routing candidates without code changes.
+ *
+ * The page lists each tier (Standard, Batch, Flex, Fast...) as tables
+ * that repeat the same header layout, in that order. For every layout,
+ * the first table is Standard and the second is Batch.
  */
 function parseOpenAIPricing(content: string): NormalizedModelPricing[] {
   const tables = parseMarkdownTables(content);
 
-  // The pricing page has multiple tables with the same column structure.
-  // Standard pricing is the first table with "Model" in headers.
-  // Batch pricing is the second such table. (Later matches are Flex,
-  // Fast, Cyber, realtime/audio, image, video, transcription and
-  // fine-tuning tables — intentionally not merged into standard prices.)
   const modelTables = tables.filter(
-    (t) => t.headers.length >= 5 && t.headers[0].toLowerCase().includes("model")
+    (t) => (t.headers[0] ?? "").toLowerCase().includes("model") && priceColumns(t) !== null
   );
 
-  if (modelTables.length === 0) {
-    return [];
+  const standardTables: MarkdownTable[] = [];
+  const batchTables: MarkdownTable[] = [];
+  const seenSignatures = new Map<string, number>();
+  for (const table of modelTables) {
+    const sig = headerSignature(table);
+    const count = seenSignatures.get(sig) ?? 0;
+    if (count === 0) standardTables.push(table);
+    else if (count === 1) batchTables.push(table);
+    seenSignatures.set(sig, count + 1);
   }
 
-  const standardTable = modelTables[0];
-  const batchTable = modelTables.length > 1 ? modelTables[1] : null;
-
-  // Index batch rows by normalized model id so qualifier-stripped ids match.
-  const batchRows = new Map<string, string[]>();
-  if (batchTable) {
-    for (const row of batchTable.rows) {
-      const id = normalizeModelCell(row[0] ?? "");
-      if (id && !batchRows.has(id)) {
-        batchRows.set(id, row);
+  // Index batch prices by normalized model id so qualifier-stripped ids match.
+  const batchPrices = new Map<string, { input: number | null; output: number | null }>();
+  for (const table of batchTables) {
+    const cols = priceColumns(table)!;
+    for (const row of table.rows) {
+      const id = normalizeModelCell(row[cols.model] ?? "");
+      if (id && !batchPrices.has(id)) {
+        batchPrices.set(id, {
+          input: extractDollarAmount(row[cols.input] ?? ""),
+          output: extractDollarAmount(row[cols.output] ?? ""),
+        });
       }
     }
   }
@@ -195,61 +236,33 @@ function parseOpenAIPricing(content: string): NormalizedModelPricing[] {
   const results: NormalizedModelPricing[] = [];
   const seen = new Set<string>();
 
-  // Column layout (OpenAI pricing tables):
-  // 0: Model | 1: Short context input | 2: cached input | 3: cache writes | 4: output
-  for (const row of standardTable.rows) {
-    const modelId = normalizeModelCell(row[0] ?? "");
-    if (!modelId || seen.has(modelId)) continue;
-    // Only chat / text-generation families may receive pricing.
-    if (!isChatFamilyModelId("openai", modelId)) continue;
-
-    const inputPer1M = extractDollarAmount(row[1] ?? "");
-    const cachedInputPer1M = extractDollarAmount(row[2] ?? "");
-    const outputPer1M = extractDollarAmount(row[4] ?? "");
-
-    // Never invent prices — skip rows without usable input/output prices.
-    if (inputPer1M === null || outputPer1M === null) continue;
-
-    const batchRow = batchRows.get(modelId) ?? null;
-    const batchInputPer1M = batchRow ? extractDollarAmount(batchRow[1] ?? "") : null;
-    const batchOutputPer1M = batchRow ? extractDollarAmount(batchRow[4] ?? "") : null;
-
-    const base = openAIBaseEntry(modelId);
-
-    results.push({
-      ...base,
-      inputPricePer1k: per1MtoPer1K(inputPer1M),
-      outputPricePer1k: per1MtoPer1K(outputPer1M),
-      cachedInputPricePer1k:
-        cachedInputPer1M !== null ? per1MtoPer1K(cachedInputPer1M) : base.cachedInputPricePer1k,
-      batchInputPricePer1k:
-        batchInputPer1M !== null ? per1MtoPer1K(batchInputPer1M) : base.batchInputPricePer1k,
-      batchOutputPricePer1k:
-        batchOutputPer1M !== null ? per1MtoPer1K(batchOutputPer1M) : base.batchOutputPricePer1k,
-    });
-    seen.add(modelId);
-  }
-
-  // Specialized models table: | Category | Model | Input | Cached input | Output |
-  // Recognizes chat models listed outside the main tables (e.g. chat-latest).
+  // Standard tables first, then the specialized table (Category | Model | ...),
+  // which lists chat models outside the main tables (e.g. chat-latest).
   const specializedTable = tables.find(
     (t) =>
       t.headers[0]?.toLowerCase() === "category" &&
       t.headers.some((h) => h.toLowerCase() === "model")
   );
+  const priceTables = specializedTable ? [...standardTables, specializedTable] : standardTables;
 
-  if (specializedTable) {
-    for (const row of specializedTable.rows) {
-      const modelId = normalizeModelCell(row[1] ?? "");
+  for (const table of priceTables) {
+    const cols = priceColumns(table);
+    if (!cols) continue;
+
+    for (const row of table.rows) {
+      const modelId = normalizeModelCell(row[cols.model] ?? "");
       if (!modelId || seen.has(modelId)) continue;
+      // Only chat / text-generation families may receive pricing.
       if (!isChatFamilyModelId("openai", modelId)) continue;
 
-      const inputPer1M = extractDollarAmount(row[2] ?? "");
-      const cachedInputPer1M = extractDollarAmount(row[3] ?? "");
-      const outputPer1M = extractDollarAmount(row[4] ?? "");
+      const inputPer1M = extractDollarAmount(row[cols.input] ?? "");
+      const outputPer1M = extractDollarAmount(row[cols.output] ?? "");
+      const cachedInputPer1M = cols.cached !== -1 ? extractDollarAmount(row[cols.cached] ?? "") : null;
 
+      // Never invent prices — skip rows without usable input/output prices.
       if (inputPer1M === null || outputPer1M === null) continue;
 
+      const batch = batchPrices.get(modelId);
       const base = openAIBaseEntry(modelId);
 
       results.push({
@@ -258,6 +271,10 @@ function parseOpenAIPricing(content: string): NormalizedModelPricing[] {
         outputPricePer1k: per1MtoPer1K(outputPer1M),
         cachedInputPricePer1k:
           cachedInputPer1M !== null ? per1MtoPer1K(cachedInputPer1M) : base.cachedInputPricePer1k,
+        batchInputPricePer1k:
+          batch?.input != null ? per1MtoPer1K(batch.input) : base.batchInputPricePer1k,
+        batchOutputPricePer1k:
+          batch?.output != null ? per1MtoPer1K(batch.output) : base.batchOutputPricePer1k,
       });
       seen.add(modelId);
     }
@@ -274,6 +291,9 @@ function parseOpenAIPricing(content: string): NormalizedModelPricing[] {
 
   return results;
 }
+
+/** Exported for tests. */
+export const __test = { parseOpenAIPricing };
 
 export class OpenAIPricingSource implements PricingSource {
   readonly providerName = PROVIDER_NAME;

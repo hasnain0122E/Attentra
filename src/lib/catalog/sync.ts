@@ -34,6 +34,7 @@ import type {
 import { CATALOG_PROVIDERS } from "./types";
 import { classifyModelProfile } from "./profiles";
 import { discoverCatalog } from "./discovery";
+import { isOnUnavailableHold } from "./availability";
 
 /** Database Model row shape used by the sync (snapshots included). */
 interface ExistingModelRow {
@@ -42,6 +43,7 @@ interface ExistingModelRow {
   displayName: string;
   contextWindow: number | null;
   active: boolean;
+  unavailableAt?: Date | null;
   pricingSnapshots: Array<{ id: string }>;
 }
 
@@ -151,13 +153,18 @@ export async function syncProviderCatalog(
     // Existing row: refresh catalog metadata. Availability + pricing
     // gate decides routability — a model in the listing with an active
     // snapshot is routable; without one it must stay inactive.
+    // A model the provider rejected stays out until its hold expires;
+    // once it expires the hold is cleared and the model gets another try.
     const hasActiveSnapshot = existing.pricingSnapshots.length > 0;
-    const targetActive = hasActiveSnapshot;
+    const onHold = isOnUnavailableHold(existing);
+    const holdExpired = existing.unavailableAt != null && !onHold;
+    const targetActive = hasActiveSnapshot && !onHold;
 
     const metadataChanged =
       existing.displayName !== displayName ||
       existing.contextWindow !== contextWindow ||
-      existing.active !== targetActive;
+      existing.active !== targetActive ||
+      holdExpired;
 
     if (metadataChanged) {
       await prisma.model.update({
@@ -166,6 +173,7 @@ export async function syncProviderCatalog(
           displayName,
           contextWindow,
           active: targetActive,
+          ...(holdExpired && { unavailableAt: null, unavailableReason: null }),
         },
       });
       updated++;

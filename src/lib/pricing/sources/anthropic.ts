@@ -26,6 +26,7 @@ import {
   extractDollarAmount,
   per1MtoPer1K,
   findRowByFirstCell,
+  findColumn,
 } from "./markdown-parser";
 import { classifyModelProfile } from "@/lib/catalog/profiles";
 
@@ -140,6 +141,16 @@ function parseAnthropicPricing(content: string): NormalizedModelPricing[] {
 
   if (!pricingTable) return [];
 
+  const headers = pricingTable.headers;
+  const cols = {
+    input: findColumn(headers, /input/i, /cache/i),
+    write5m: findColumn(headers, /5m|5-minute/i),
+    write1h: findColumn(headers, /1h|1-hour/i),
+    cacheHit: findColumn(headers, /cache hit/i),
+    output: findColumn(headers, /output/i),
+  };
+  if (cols.input === -1 || cols.output === -1) return [];
+
   const results: NormalizedModelPricing[] = [];
 
   for (const [displayName, modelId] of Object.entries(DISPLAY_NAME_TO_ID)) {
@@ -156,13 +167,14 @@ function parseAnthropicPricing(content: string): NormalizedModelPricing[] {
       continue;
     }
 
-    // Column layout:
-    // 0: Model | 1: Base Input | 2: 5m Cache Writes | 3: 1h Cache Writes | 4: Cache Hits | 5: Output
-    const inputPer1M = extractDollarAmount(row[1]);
-    const cacheWrite5mPer1M = extractDollarAmount(row[2]);
-    const cacheWrite1hPer1M = extractDollarAmount(row[3]);
-    const cacheHitPer1M = extractDollarAmount(row[4]);
-    const outputPer1M = extractDollarAmount(row[5]);
+    // Columns are read by header name (layout today:
+    // Model | Base Input | 5m Cache Writes | 1h Cache Writes | Cache Hits | Output).
+    const cell = (index: number) => (index === -1 ? "" : row[index] ?? "");
+    const inputPer1M = extractDollarAmount(cell(cols.input));
+    const cacheWrite5mPer1M = extractDollarAmount(cell(cols.write5m));
+    const cacheWrite1hPer1M = extractDollarAmount(cell(cols.write1h));
+    const cacheHitPer1M = extractDollarAmount(cell(cols.cacheHit));
+    const outputPer1M = extractDollarAmount(cell(cols.output));
 
     // Never invent prices — a row without usable input/output prices falls
     // back to the static entry (tracked models) or is skipped.

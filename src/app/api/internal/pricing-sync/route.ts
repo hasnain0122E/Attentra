@@ -13,8 +13,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { syncAllPricing } from "@/lib/pricing/sync-service";
+import { syncAllCatalogs } from "@/lib/catalog/sync";
 
 export const dynamic = "force-dynamic";
+// Pricing pages plus three model listings can take longer than the default.
+export const maxDuration = 120;
 
 async function handlePricingSync(request: NextRequest) {
   // Verify authorization
@@ -31,6 +34,19 @@ async function handlePricingSync(request: NextRequest) {
   try {
     const results = await syncAllPricing(prisma, "cron");
 
+    // Then refresh availability from the providers' model listings: models
+    // that left a listing are deactivated, held models stay out. Pricing
+    // must run first (spec order). A failed listing writes nothing.
+    let catalog: Awaited<ReturnType<typeof syncAllCatalogs>> = [];
+    try {
+      catalog = await syncAllCatalogs(prisma);
+    } catch (error) {
+      console.error(
+        "[pricing-sync-cron] Catalog sync failed:",
+        error instanceof Error ? error.message : "unknown"
+      );
+    }
+
     const totalModelsSynced = results.reduce((sum, r) => sum + r.modelsSynced, 0);
     const totalPricesUpdated = results.reduce((sum, r) => sum + r.pricesUpdated, 0);
     const hasFailures = results.some((r) => r.status === "FAILED");
@@ -43,6 +59,13 @@ async function handlePricingSync(request: NextRequest) {
         modelsSynced: r.modelsSynced,
         pricesUpdated: r.pricesUpdated,
         error: r.error ?? null,
+      })),
+      catalog: catalog.map((c) => ({
+        provider: c.providerName,
+        status: c.status,
+        discovered: c.discovered,
+        deactivated: c.deactivated,
+        error: c.error ?? null,
       })),
       summary: {
         totalModelsSynced,

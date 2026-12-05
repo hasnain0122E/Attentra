@@ -136,3 +136,17 @@ export function findRowByExactFirstCell(table: MarkdownTable, search: string): s
   }
   return null;
 }
+
+/**
+ * Index of the first header matching `pattern`, skipping headers that
+ * match `exclude`. Returns -1 when no header matches.
+ *
+ * Pricing pages reorder and add columns over time (cache-write columns,
+ * long-context columns), so prices are read by header name, never by
+ * fixed position.
+ */
+export function findColumn(headers: string[], pattern: RegExp, exclude?: RegExp): number {
+  return headers.findIndex(
+    (h) => pattern.test(h.trim()) && !(exclude && exclude.test(h.trim()))
+  );
+}
