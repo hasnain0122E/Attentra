@@ -61,3 +61,56 @@ Then set `ROUTING_CLASSIFIER_MODE`:
 
 Embedding uses `ROUTING_EMBEDDING_MODEL` (default `text-embedding-3-small`)
 with a 100 ms budget; any failure falls back to the keyword analyzer.
+
+## Quality predictor (step 4)
+
+The router normally picks the candidate with the best weighted score of
+cost, latency and a capability guess. The quality predictor lets it pick
+**the cheapest model predicted to answer well enough** instead.
+
+For every scored candidate it predicts `p`, the probability of a good
+answer for this task type and difficulty band (easy / medium / hard). `p`
+is a Bayesian blend (`src/lib/routing/quality.ts`):
+
+- a **tier prior** (LIGHT / MID / HEAVY; pseudo-count 5),
+- **eval evidence**: `ModelQualityPrior.passRate × samples` for the same
+  model, task and band,
+- **live evidence**: the mean outcome quality of the last 30 days of
+  successful requests (`computeOutcomeQuality` rules; at most 200 samples).
+
+Errored requests never count: errors are availability, which the fallback
+chain already handles. That keeps Gemini routable when its key is unpaid.
+
+Among candidates with `p ≥ bar` it selects the lowest projected cost; if
+none clears the bar, the highest `p`. Fallbacks are built exactly as
+before from the remaining candidates. Explicit model requests ignore it.
+
+**Modes** (`ROUTING_QUALITY_MODE`):
+
+| Mode | Effect |
+|---|---|
+| `off` (default) | Routing is unchanged. |
+| `shadow` | Selection is unchanged; the explanation ends with `Quality shadow: would pick …` and the predictions are stored in `RoutingDecision.candidateModels.quality`. |
+| `on` | The quality pick is selected. |
+
+**Bar**: `ROUTING_QUALITY_BAR` (0–1) when set; otherwise per policy:
+`cost_optimized` 0.65, `balanced` 0.75, `speed_first` 0.70,
+`quality_first` 0.85.
+
+**Rollout**
+
+1. Seed priors: `npm run eval:routing -- --save` (paid). Without priors the
+   predictor uses the tier prior only and says so in the explanation.
+2. Set `ROUTING_QUALITY_MODE=shadow`, send traffic and compare the
+   `would pick` model and cost with the selected one in the stored decisions.
+3. Check the eval's `attentra quality (…, holdout)` row against
+   `attentra balanced (holdout)`: pass rate and cost per good answer.
+4. Set `ROUTING_QUALITY_MODE=on`. Any load error falls back to `off`.
+
+**Eval row.** `eval:routing` adds the quality row. Its priors are
+recomputed from the training split of the current run (`--holdout 0.5` by
+default, a deterministic split by item id) and it is evaluated on the
+held-out items only, next to `balanced` and `oracle` on the same items. If
+the run has no graded results, it uses `ModelQualityPrior` from the
+database. Re-running with `--save` refreshes those priors, so the
+predictor improves as the eval set grows.

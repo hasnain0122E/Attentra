@@ -23,6 +23,10 @@
  *   --baseline <id>      Baseline model identifier (default: priciest candidate)
  *   --resume <dir>       Reuse answers/grades already in <dir>/results.jsonl
  *   --save               Upsert ModelQualityPrior rows from this run
+ *   --holdout <f>        Fraction of items held out for the quality-predictor
+ *                        row (default 0.5). Its priors are recomputed from the
+ *                        other (training) items of this run when graded
+ *                        results exist, else read from ModelQualityPrior.
  *   --dry-run            Validate dataset and print the plan; call no provider
  *
  * Output: reports/evals/<runId>/results.jsonl and summary.md
@@ -53,6 +57,7 @@ import {
 import { createDefaultProviderRegistry } from "../src/lib/execution/provider-registry";
 import { loadRoutingCandidates } from "../src/lib/routing/database";
 import { route } from "../src/lib/routing/router";
+import { emptyQualityTable, priorKey, qualityBar, type QualityTable } from "../src/lib/routing/quality";
 import type { ModelCandidate } from "../src/lib/routing/types";
 
 // Reasoning models (gpt-5 family) spend part of the output budget on hidden
@@ -100,6 +105,36 @@ async function pool<T>(items: T[], size: number, worker: (item: T) => Promise<vo
       }
     }),
   );
+}
+
+/** Deterministic 32-bit FNV-1a hash → [0, 1). Same item, same split. */
+function unitHash(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0) / 2 ** 32;
+}
+
+function tableFromCells(cells: Array<{ modelId: string; task: string; difficulty: "easy" | "medium" | "hard"; samples: number; passRate: number }>): QualityTable {
+  const t = emptyQualityTable();
+  for (const c of cells) t.priors.set(priorKey(c.modelId, c.task, c.difficulty), { passRate: c.passRate, samples: c.samples });
+  return t;
+}
+
+async function tableFromDatabase(): Promise<QualityTable> {
+  const prisma = new PrismaClient();
+  try {
+    const rows = await prisma.modelQualityPrior.findMany();
+    return tableFromCells(
+      rows
+        .filter((r) => r.difficulty === "easy" || r.difficulty === "medium" || r.difficulty === "hard")
+        .map((r) => ({ ...r, task: r.taskType, difficulty: r.difficulty as "easy" | "medium" | "hard" })),
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
 }
 
 // ── Main ───────────────────────────────────────────
@@ -274,6 +309,32 @@ async function main() {
 
   // ── Policies ──
   const itemsById = new Map(items.map((i) => [i.id, i]));
+  const routeItem = (itemId: string, policy: string, quality?: QualityTable) => {
+    const item = itemsById.get(itemId);
+    if (!item) return undefined;
+    const routed = route(
+      { messages: [{ role: "user", content: item.prompt }], maxTokens: item.maxTokens ?? DEFAULT_MAX_TOKENS },
+      { models, policy, quality },
+    );
+    return routed.decision?.selected.candidate.modelId;
+  };
+
+  // Quality predictor row (step 4), evaluated on a held-out split so its
+  // priors never come from the items it is scored on.
+  const holdout = Math.min(1, Math.max(0, Number(arg("holdout") ?? 0.5)));
+  const isHeldOut = (itemId: string) => unitHash(itemId) < holdout;
+  const trainResults = results.filter((r) => !isHeldOut(r.itemId));
+  const testResults = results.filter((r) => isHeldOut(r.itemId));
+  const trainGraded = trainResults.some((r) => r.score !== undefined);
+  const qualityTable = trainGraded ? tableFromCells(buildQualityMatrix(trainResults)) : await tableFromDatabase();
+  const qualitySource = trainGraded
+    ? `training split of this run (${new Set(trainResults.map((r) => r.itemId)).size} items)`
+    : `ModelQualityPrior in the database (${qualityTable.priors.size} rows${qualityTable.priors.size === 0 ? ": tier prior only" : ""})`;
+  const bar = qualityBar("balanced");
+  console.log(
+    `Quality row: priors from ${qualitySource}; evaluated on ${new Set(testResults.map((r) => r.itemId)).size} held-out items (--holdout ${holdout})`,
+  );
+
   const policies = [
     baseline && evaluatePolicy(`baseline (${baseline.modelIdentifier})`, results, () => baseline.modelId),
     ...["balanced", "cost_optimized", "quality_first"].map((policy) =>
@@ -288,6 +349,12 @@ async function main() {
       }),
     ),
     evaluatePolicy("oracle (cheapest passing)", results, (_id, byModel) => oraclePick(byModel)),
+    // Same held-out items for a like-for-like comparison with the quality row.
+    evaluatePolicy("attentra balanced (holdout)", testResults, (itemId) => routeItem(itemId, "balanced")),
+    evaluatePolicy(`attentra quality (bar ${bar.toFixed(2)}, holdout)`, testResults, (itemId) =>
+      routeItem(itemId, "balanced", qualityTable),
+    ),
+    evaluatePolicy("oracle (holdout)", testResults, (_id, byModel) => oraclePick(byModel)),
   ].filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   const matrix = buildQualityMatrix(results);
