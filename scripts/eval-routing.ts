@@ -76,6 +76,13 @@ function priciest(candidates: ModelCandidate[], providerId?: string): ModelCandi
     .sort((a, b) => b.outputPricePer1k + b.inputPricePer1k - (a.outputPricePer1k + a.inputPricePer1k))[0];
 }
 
+// Default judges are the provider's flagship, not its premium "pro" tier.
+const DEFAULT_JUDGE_MAX_OUTPUT_PER_1K = 0.03; // $30 per 1M output tokens
+
+function defaultJudge(candidates: ModelCandidate[], providerId: string): ModelCandidate | undefined {
+  return priciest(candidates.filter((c) => c.outputPricePer1k <= DEFAULT_JUDGE_MAX_OUTPUT_PER_1K), providerId);
+}
+
 function byIdentifier(candidates: ModelCandidate[], id: string | undefined): ModelCandidate | undefined {
   if (!id) return undefined;
   const found = candidates.find((c) => c.modelIdentifier === id);
@@ -126,11 +133,13 @@ async function main() {
   const judge = noJudge
     ? undefined
     : byIdentifier(load.candidates, arg("judge") ?? process.env.EVAL_JUDGE_MODEL) ??
-      priciest(load.candidates, "anthropic");
+      defaultJudge(load.candidates, "anthropic");
   const crossJudge = noJudge
     ? undefined
     : byIdentifier(load.candidates, arg("cross-judge") ?? process.env.EVAL_CROSS_JUDGE_MODEL) ??
-      priciest(load.candidates.filter((c) => c.providerId !== judge?.providerId), "google");
+      // OpenAI, not Gemini: the Google key may be deliberately unpaid so that
+      // Gemini failures demonstrate fallback, which would leave answers ungraded.
+      defaultJudge(load.candidates.filter((c) => c.providerId !== judge?.providerId), "openai");
   const baseline = byIdentifier(load.candidates, arg("baseline")) ?? priciest(models);
 
   console.log(`Models (${models.length}): ${models.map((m) => m.modelIdentifier).join(", ")}`);

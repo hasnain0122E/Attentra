@@ -36,7 +36,12 @@ Results land in `reports/evals/<runId>/` (`results.jsonl`, `summary.md`).
 The primary judge (`EVAL_JUDGE_MODEL` or `--judge`) grades every answer
 1–5 against the rubric. Answers from the judge's own provider are also
 graded by a cross-family judge (`EVAL_CROSS_JUDGE_MODEL` or
-`--cross-judge`) and the scores are averaged. Before trusting a new judge,
+`--cross-judge`) and the scores are averaged. By default the judge is the
+priciest Anthropic model and the cross-judge the priciest OpenAI model, both
+capped at $30 per 1M output tokens so premium "pro" tiers are never picked.
+Gemini is not a default judge because the Google key may be deliberately
+unpaid (to demonstrate fallback). Gemini models still answer and stay in the
+results; their failed answers count as failures. Before trusting a new judge,
 grade ~50 answers by hand and check agreement.
 
 ## Embedding task classifier (step 3)
