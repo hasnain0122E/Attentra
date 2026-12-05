@@ -1,0 +1,58 @@
+/**
+ * Attentra — Routing Eval Types
+ *
+ * Self-improving routing, step 2: a graded eval set that measures real
+ * quality per task type, difficulty and model.
+ */
+
+import type { ComplexityLevel, RoutingTaskType } from "@/lib/routing/types";
+
+export type EvalDifficulty = "easy" | "medium" | "hard";
+
+export const EVAL_DIFFICULTIES: readonly EvalDifficulty[] = ["easy", "medium", "hard"] as const;
+
+/** Difficulty label → the router's complexity level it should map to. */
+export const DIFFICULTY_TO_COMPLEXITY: Record<EvalDifficulty, ComplexityLevel> = {
+  easy: "LOW",
+  medium: "MEDIUM",
+  hard: "HIGH",
+};
+
+/** One labelled prompt. */
+export interface EvalItem {
+  id: string;
+  task: RoutingTaskType;
+  difficulty: EvalDifficulty;
+  prompt: string;
+  /** What a 5/5 answer must contain or do. Read by the judge. */
+  rubric: string;
+  /** Optional exact or reference answer (math, extraction, translation). */
+  reference?: string;
+  /** Optional output cap; defaults to the runner's default. */
+  maxTokens?: number;
+}
+
+/** A single model's answer to one item, before or after grading. */
+export interface EvalResult {
+  itemId: string;
+  task: RoutingTaskType;
+  difficulty: EvalDifficulty;
+  modelId: string;
+  modelIdentifier: string;
+  providerId: string;
+  success: boolean;
+  answer?: string;
+  errorCode?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  latencyMs?: number;
+  costUsd?: number;
+  /** Final 1–5 score (mean of judges); undefined if ungraded. */
+  score?: number;
+  /** Individual judge scores, keyed by judge model identifier. */
+  judgeScores?: Record<string, number>;
+  judgeReason?: string;
+}
+
+/** Score at or above which an answer counts as "good". */
+export const PASS_SCORE = 4;

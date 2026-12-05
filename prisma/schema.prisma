@@ -295,6 +295,27 @@ model RequestOutcome {
   @@index([executedModelId, createdAt])
 }
 
+/// Measured quality per model × task type × difficulty from the graded
+/// eval set (self-improving routing, step 2). Replaces name-based
+/// capability tags as the scorer's quality input in later steps.
+model ModelQualityPrior {
+  id            String   @id @default(cuid())
+  modelId       String
+  taskType      String
+  difficulty    String
+  samples       Int
+  meanScore     Float
+  passRate      Float
+  meanCostUsd   Float
+  meanLatencyMs Int
+  evalRunId     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([modelId, taskType, difficulty])
+  @@index([taskType, difficulty])
+}
+
 // ─────────────────────────────────────────────────────
 // ENUMS
 // ─────────────────────────────────────────────────────
