@@ -55,6 +55,8 @@ export interface ExecutionDisplayData {
 }
 
 export interface PlaygroundResultData {
+  /** Server request id (used for feedback and regenerate) */
+  requestId?: string;
   content: string;
   routing: RoutingDisplayData;
   execution: ExecutionDisplayData;

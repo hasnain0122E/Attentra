@@ -41,6 +41,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { resolveRequester } from "@/lib/auth/resolve-requester";
 import { persistRequestCostIntelligence } from "@/lib/cost-intelligence";
+import { markRegenerated, recordExecutionOutcome } from "@/lib/outcomes";
 import {
   ExecutionOrchestrator,
   sanitizeErrorMessage,
@@ -559,6 +560,7 @@ async function handleChatCompletion(request: NextRequest) {
       model,
       taskTypeHint,
       policy,
+      regenerateOf,
       // validation.data.requestId (client-supplied) is deliberately ignored:
       // it is untrusted and must never select or create a persistence row.
     } = validation.data;
@@ -810,6 +812,22 @@ async function handleChatCompletion(request: NextRequest) {
         ...(temperature !== undefined && { temperature }),
       },
     );
+
+    // ── 9b. Record routing outcome (never fails the request) ──
+    //
+    // Per-attempt latency/errors and implicit signals feed the
+    // self-improving router. A regenerate marks the earlier request.
+    await Promise.all([
+      recordExecutionOutcome(prisma, {
+        requestId: effectiveRequestId,
+        taskType: executionFlow.plan.taskType,
+        complexity: executionFlow.plan.complexity,
+        result,
+      }),
+      regenerateOf
+        ? markRegenerated(prisma, requester, regenerateOf)
+        : Promise.resolve(false),
+    ]);
 
     // ── 10. Successful execution ──────────────────────
     if (result.success) {

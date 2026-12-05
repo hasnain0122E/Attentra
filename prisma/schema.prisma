@@ -226,6 +226,8 @@ model Request {
   apiKey          ApiKey?          @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
   selectedModel   Model?           @relation(fields: [selectedModelId], references: [id], onDelete: SetNull)
   routingDecision RoutingDecision?
+  attempts        ExecutionAttempt[]
+  outcome         RequestOutcome?
 }
 
 model RoutingDecision {
@@ -240,6 +242,57 @@ model RoutingDecision {
   createdAt       DateTime @default(now())
 
   request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────────────
+// ROUTING OUTCOMES (self-improving routing, step 1)
+// ─────────────────────────────────────────────────────
+
+/// One row per provider attempt (primary and every fallback).
+/// Source of real per-model latency and error-rate statistics.
+model ExecutionAttempt {
+  id            String   @id @default(cuid())
+  requestId     String
+  attemptNumber Int
+  modelId       String
+  providerId    String
+  success       Boolean
+  latencyMs     Int
+  errorCode     String?
+  finishReason  String?
+  inputTokens   Int?
+  outputTokens  Int?
+  createdAt     DateTime @default(now())
+
+  request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, attemptNumber])
+  @@index([modelId, createdAt])
+}
+
+/// One row per request: explicit feedback plus implicit signals.
+/// Training label source for the quality predictor and bandit.
+model RequestOutcome {
+  id               String    @id @default(cuid())
+  requestId        String    @unique
+  executedModelId  String?
+  taskType         String?
+  complexity       Complexity?
+  rating           Int?
+  ratingSource     String?
+  comment          String?   @db.Text
+  ratedAt          DateTime?
+  errored          Boolean   @default(false)
+  fallbackUsed     Boolean   @default(false)
+  truncated        Boolean   @default(false)
+  contentFiltered  Boolean   @default(false)
+  regenerated      Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([executedModelId, createdAt])
 }
 
 // ─────────────────────────────────────────────────────

@@ -220,7 +220,8 @@ export function analyzeRequest(
     totalCharacters,
     messageCount,
     taskType,
-    maxTokens
+    maxTokens,
+    text
   );
 
   // 3. Token estimation: characters / 4 approximation

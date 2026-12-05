@@ -5,6 +5,7 @@ import { useState } from "react";
 import PromptComposer from "./PromptComposer";
 import RoutingDecision from "./RoutingDecision";
 import ExecutionResult from "./ExecutionResult";
+import ResponseFeedback from "./ResponseFeedback";
 import ResponsePanel from "./ResponsePanel";
 import RequestMetadata from "./RequestMetadata";
 import RoutingFlow from "./RoutingFlow";
@@ -180,6 +181,7 @@ function mapApiResponse(data: ChatCompletionsResponse): PlaygroundResultData {
   }
 
   return {
+    requestId: data.requestId,
     content: data.content,
 
     routing: {
@@ -217,7 +219,7 @@ export default function PlaygroundClient() {
 
   const [result, setResult] = useState<PlaygroundResultData | null>(null);
 
-  async function handleSubmit() {
+  async function handleSubmit(regenerateOf?: string) {
     if (!prompt.trim() || loading) {
       return;
     }
@@ -232,6 +234,7 @@ export default function PlaygroundClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: [{ role: "user", content: prompt.trim() }],
+          ...(regenerateOf && { regenerate_of: regenerateOf }),
         }),
       });
 
@@ -263,7 +266,7 @@ export default function PlaygroundClient() {
         value={prompt}
         loading={loading}
         onChange={setPrompt}
-        onSubmit={handleSubmit}
+        onSubmit={() => handleSubmit()}
       />
 
       {loading && (
@@ -324,6 +327,15 @@ export default function PlaygroundClient() {
 
           {/* Generated response — intentionally kept near the top */}
           <ResponsePanel content={result.content} />
+
+          {/* Outcome feedback — trains Attentra's router */}
+          {result.requestId && (
+            <ResponseFeedback
+              key={result.requestId}
+              requestId={result.requestId}
+              onRegenerate={() => handleSubmit(result.requestId)}
+            />
+          )}
 
           {/* Core routing + execution summary */}
           <div className="grid gap-5 xl:grid-cols-[1fr_1fr_0.8fr]">

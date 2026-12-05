@@ -98,6 +98,8 @@ export interface ComplexityResult {
     messageCountScore: number;
     taskScore: number;
     outputScore: number;
+    /** Prompt difficulty (0–1); present when the request text was analyzed */
+    difficultyScore?: number;
   };
 }
 
@@ -217,8 +219,24 @@ export interface ModelCandidate {
   /** Current output price per 1K tokens (USD, from active PricingSnapshot) */
   outputPricePer1k: number;
 
-  /** Expected latency in milliseconds */
+  /**
+   * Expected latency in milliseconds.
+   * Catalog prior blended with observed median latency when real
+   * attempt data exists (see performance.ts).
+   */
   expectedLatencyMs?: number;
+
+  /** Observed performance over the rolling window, when available */
+  observed?: {
+    /** Number of attempts in the window */
+    attempts: number;
+    /** Successful attempts in the window */
+    successes: number;
+    /** Median latency of successful attempts (ms) */
+    medianLatencyMs?: number;
+    /** Share of attempts that failed (0–1) */
+    errorRate: number;
+  };
 
   /** Whether the model is currently active */
   active: boolean;
