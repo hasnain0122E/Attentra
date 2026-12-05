@@ -204,7 +204,8 @@ Report: `docs/PHASE_3C_DEVELOPER_DOCS_AND_REQUEST_TRANSPARENCY.md`
 - [x] `regenerate_of` on `/api/v1/chat/completions`; Playground Good / Bad / Regenerate
 - [x] Rolling 7-day per-model median latency + error rate, blended with catalog prior
 - [x] Stopgap: complexity reads prompt difficulty, so short hard prompts are no longer always LOW
-- [ ] Step 2: graded eval set + LLM judge
+- [x] Step 2 harness: 305-prompt graded eval set, LLM judge with cross-family check, `npm run eval:routing`, `ModelQualityPrior` table
+- [ ] Step 2 first full eval run (needs production DB + provider keys)
 - [ ] Step 3: embedding classifier
 - [ ] Step 4: quality predictor (cheapest model above a bar)
 - [ ] Step 5: contextual bandit
