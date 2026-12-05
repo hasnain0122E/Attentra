@@ -41,6 +41,7 @@ interface MockModelRow {
   displayName: string;
   contextWindow: number | null;
   active: boolean;
+  unavailableAt?: Date | null;
   pricingSnapshots: Array<{ id: string }>;
 }
 
@@ -220,6 +221,59 @@ describe("Catalog sync — upsert", () => {
     expect(result.status).toBe("SUCCESS");
     expect(result.updated).toBe(1);
     expect(result.created).toBe(0);
+  });
+
+  it("keeps a model the provider rejected inactive while its hold lasts", async () => {
+    const existing: MockModelRow = {
+      id: "model-held-1",
+      modelIdentifier: "gpt-4o",
+      displayName: "GPT-4o",
+      contextWindow: 128_000,
+      active: false,
+      unavailableAt: new Date(Date.now() - 60 * 60 * 1000),
+      pricingSnapshots: [{ id: "snap-1" }],
+    };
+
+    mockedDiscover.mockResolvedValue(
+      successfulDiscovery([entry("gpt-4o")], [entry("gpt-4o")])
+    );
+
+    const prisma = createMockPrisma({ models: [existing] });
+    await syncProviderCatalog(prisma as unknown as PrismaClient, "openai");
+
+    // Listed and priced, but on hold: nothing re-activates it.
+    for (const [call] of prisma.model.update.mock.calls) {
+      expect(call.data.active).toBe(false);
+      expect(call.data).not.toHaveProperty("unavailableAt");
+    }
+  });
+
+  it("clears an expired hold and lets the model back in", async () => {
+    const existing: MockModelRow = {
+      id: "model-held-2",
+      modelIdentifier: "gpt-4o",
+      displayName: "GPT-4o",
+      contextWindow: 128_000,
+      active: false,
+      unavailableAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+      pricingSnapshots: [{ id: "snap-1" }],
+    };
+
+    mockedDiscover.mockResolvedValue(
+      successfulDiscovery([entry("gpt-4o")], [entry("gpt-4o")])
+    );
+
+    const prisma = createMockPrisma({ models: [existing] });
+    await syncProviderCatalog(prisma as unknown as PrismaClient, "openai");
+
+    expect(prisma.model.update).toHaveBeenCalledWith({
+      where: { id: "model-held-2" },
+      data: expect.objectContaining({
+        active: true,
+        unavailableAt: null,
+        unavailableReason: null,
+      }),
+    });
   });
 
   it("keeps existing models without an active PricingSnapshot non-routable", async () => {

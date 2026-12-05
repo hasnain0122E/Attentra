@@ -11,6 +11,7 @@
  * never fail or retry a request that already consumed provider credits.
  */
 
+import { holdRejectedModels } from "@/lib/catalog/availability";
 import type { PrismaClient } from "@prisma/client";
 
 import type { Requester } from "@/lib/auth/resolve-requester";
@@ -32,7 +33,7 @@ export interface RecordableAttempt {
   success: boolean;
   latencyMs: number;
   usage?: { inputTokens: number; outputTokens: number };
-  error?: { code?: string };
+  error?: { code?: string; message?: string };
 }
 
 export interface RecordableExecution extends ExecutionLike {
@@ -56,6 +57,9 @@ export async function recordExecutionOutcome(
   input: RecordOutcomeInput,
 ): Promise<boolean> {
   const { requestId, result } = input;
+
+  // A provider "model not found" takes the model out of routing for a while.
+  await holdRejectedModels(prisma, result.executionAttempts);
 
   try {
     const finishReason = result.finishReason ?? null;

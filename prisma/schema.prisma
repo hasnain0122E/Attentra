@@ -146,6 +146,10 @@ model Model {
   outputPricePer1k  Decimal     @db.Decimal(12, 8)
   expectedLatencyMs Int?
   active            Boolean     @default(true)
+  /// Set when the provider rejected the model as not found / retired for
+  /// this account. Syncs keep the model inactive until the hold expires.
+  unavailableAt     DateTime?
+  unavailableReason String?
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
