@@ -12,7 +12,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "pricing:sync": "tsx scripts/pricing-sync.ts",
     "catalog:sync": "tsx scripts/catalog-sync.ts",
-    "eval:routing": "tsx scripts/eval-routing.ts"
+    "eval:routing": "tsx scripts/eval-routing.ts",
+    "classifier:train": "tsx scripts/train-classifier.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

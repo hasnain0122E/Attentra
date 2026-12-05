@@ -38,3 +38,21 @@ The primary judge (`EVAL_JUDGE_MODEL` or `--judge`) grades every answer
 graded by a cross-family judge (`EVAL_CROSS_JUDGE_MODEL` or
 `--cross-judge`) and the scores are averaged. Before trusting a new judge,
 grade ~50 answers by hand and check agreement.
+
+## Embedding task classifier (step 3)
+
+```bash
+npm run classifier:train            # 80/20 holdout: keyword vs embedding accuracy
+npm run classifier:train -- --save  # retrain on all prompts, store "task-classifier"
+```
+
+Then set `ROUTING_CLASSIFIER_MODE`:
+
+- `off` (default): routing is unchanged.
+- `shadow`: the classifier runs and logs `[routing] classifier shadow` next to
+  the keyword result; routing is unchanged. Use this first to compare.
+- `on`: the predicted task (when probability ≥
+  `ROUTING_CLASSIFIER_MIN_CONFIDENCE`, default 0.5) and difficulty feed routing.
+
+Embedding uses `ROUTING_EMBEDDING_MODEL` (default `text-embedding-3-small`)
+with a 100 ms budget; any failure falls back to the keyword analyzer.

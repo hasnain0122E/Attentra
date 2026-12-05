@@ -206,6 +206,7 @@ Report: `docs/PHASE_3C_DEVELOPER_DOCS_AND_REQUEST_TRANSPARENCY.md`
 - [x] Stopgap: complexity reads prompt difficulty, so short hard prompts are no longer always LOW
 - [x] Step 2 harness: 305-prompt graded eval set, LLM judge with cross-family check, `npm run eval:routing`, `ModelQualityPrior` table
 - [ ] Step 2 first full eval run (needs production DB + provider keys)
-- [ ] Step 3: embedding classifier
+- [x] Step 3: embedding task + difficulty classifier, `npm run classifier:train`, `RoutingArtifact` table, `ROUTING_CLASSIFIER_MODE` off/shadow/on (default off)
+- [ ] Step 3 first training run + shadow comparison in production
 - [ ] Step 4: quality predictor (cheapest model above a bar)
 - [ ] Step 5: contextual bandit

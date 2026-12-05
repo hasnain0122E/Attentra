@@ -201,12 +201,14 @@ export interface RequestAnalysis {
  * @param messages    Request messages to analyze
  * @param taskHint    Optional task type hint (overrides classification)
  * @param maxTokens   Optional maximum output tokens
+ * @param difficultyHint Optional 0–1 difficulty from the embedding classifier
  * @returns           Complete analysis result
  */
 export function analyzeRequest(
   messages: Array<{ role: string; content: string }>,
   taskHint?: RoutingTaskType,
-  maxTokens?: number
+  maxTokens?: number,
+  difficultyHint?: number
 ): RequestAnalysis {
   const text = extractFullText(messages);
   const totalCharacters = text.length;
@@ -221,7 +223,8 @@ export function analyzeRequest(
     messageCount,
     taskType,
     maxTokens,
-    text
+    text,
+    difficultyHint
   );
 
   // 3. Token estimation: characters / 4 approximation

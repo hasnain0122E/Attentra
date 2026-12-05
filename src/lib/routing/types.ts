@@ -147,6 +147,12 @@ export interface RoutingRequest {
   /** Optional task type hint (overrides analyzer if provided) */
   taskTypeHint?: RoutingTaskType;
 
+  /**
+   * Optional difficulty (0–1) from the embedding classifier. Replaces the
+   * keyword difficulty signal in complexity classification.
+   */
+  difficultyHint?: number;
+
   /** Maximum output tokens requested */
   maxTokens?: number;
 
