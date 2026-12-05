@@ -340,6 +340,23 @@ export interface RoutingDecision {
 
   /** Timestamp of the decision */
   timestamp: Date;
+
+  /**
+   * Quality predictor details (ROUTING_QUALITY_MODE shadow/on only;
+   * absent when the mode is off or the request named an explicit model).
+   */
+  quality?: RoutingQualityInfo;
+}
+
+/** Quality predictor output attached to a routing decision (step 4). */
+export interface RoutingQualityInfo {
+  mode: "shadow" | "on";
+  bar: number;
+  band: "easy" | "medium" | "hard";
+  predictions: Array<{ modelId: string; p: number; samples: number; sources: string[] }>;
+  /** The model the predictor picked (selected in "on", not in "shadow"). */
+  pickedModelId: string;
+  reason: string;
 }
 
 // ─────────────────────────────────────────────────────

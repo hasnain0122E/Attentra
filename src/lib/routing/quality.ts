@@ -1,0 +1,214 @@
+/**
+ * Attentra — Quality Predictor (pure, no I/O)
+ *
+ * Self-improving routing, step 4.
+ *
+ * Predicts the probability that a candidate model answers a request well
+ * enough, as a Bayesian blend of:
+ *   1. a tier prior (pseudo-count TIER_PRIOR_WEIGHT),
+ *   2. offline eval evidence (ModelQualityPrior: passRate × samples),
+ *   3. live evidence from successful outcomes (meanQuality × samples,
+ *      samples capped at LIVE_SAMPLE_CAP).
+ *
+ * Errored requests are never evidence here: they are availability, which
+ * fallback handles, not answer quality.
+ *
+ * selectByQuality() then picks the cheapest candidate predicted to clear
+ * the policy's quality bar.
+ */
+
+import type { ModelCandidate, ModelScore, RoutingTaskType } from "./types";
+
+export type DifficultyBand = "easy" | "medium" | "hard";
+
+export type QualityMode = "off" | "shadow" | "on";
+
+export interface QualityPriorEntry {
+  passRate: number;
+  samples: number;
+}
+
+export interface QualityLiveEntry {
+  meanQuality: number;
+  samples: number;
+}
+
+export interface QualityTable {
+  /** Keyed `${modelId}|${taskType}|${band}` (from ModelQualityPrior). */
+  priors: Map<string, QualityPriorEntry>;
+  /** Keyed `${modelId}|${taskType}` (successful outcomes only). */
+  live: Map<string, QualityLiveEntry>;
+  /** Set when loading failed: the router then behaves as mode "off". */
+  unavailable?: boolean;
+}
+
+export interface QualityPrediction {
+  /** Predicted probability of a good-enough answer (0–1, 4 decimals). */
+  p: number;
+  /** Real evidence samples used (eval + capped live; tier prior excluded). */
+  samples: number;
+  /** What was used, e.g. ["tier", "eval:12", "live:40"]. */
+  sources: string[];
+}
+
+/** Pseudo-count of the tier prior. */
+export const TIER_PRIOR_WEIGHT = 5;
+
+/** Live samples beyond this are ignored so old data cannot dominate. */
+export const LIVE_SAMPLE_CAP = 200;
+
+/** Tier prior: probability of a good-enough answer per tier × band. */
+export const TIER_PRIORS: Record<string, Record<DifficultyBand, number>> = {
+  LIGHT: { easy: 0.8, medium: 0.6, hard: 0.4 },
+  MID: { easy: 0.88, medium: 0.75, hard: 0.58 },
+  HEAVY: { easy: 0.93, medium: 0.85, hard: 0.75 },
+};
+
+export const UNKNOWN_TIER_PRIOR: Record<DifficultyBand, number> = {
+  easy: 0.8,
+  medium: 0.65,
+  hard: 0.5,
+};
+
+/** Default bar per policy when ROUTING_QUALITY_BAR is unset. */
+export const POLICY_QUALITY_BARS: Record<string, number> = {
+  cost_optimized: 0.65,
+  balanced: 0.75,
+  speed_first: 0.7,
+  quality_first: 0.85,
+};
+
+export const DEFAULT_QUALITY_BAR = 0.75;
+
+const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
+
+/** Empty table (no priors, no live data). */
+export function emptyQualityTable(): QualityTable {
+  return { priors: new Map(), live: new Map() };
+}
+
+export const priorKey = (modelId: string, taskType: string, band: DifficultyBand) =>
+  `${modelId}|${taskType}|${band}`;
+
+export const liveKey = (modelId: string, taskType: string) => `${modelId}|${taskType}`;
+
+/**
+ * ROUTING_QUALITY_MODE → mode. Anything unknown (or unset) is "off".
+ */
+export function qualityMode(raw = process.env.ROUTING_QUALITY_MODE): QualityMode {
+  const v = (raw ?? "").trim().toLowerCase();
+  return v === "shadow" || v === "on" ? v : "off";
+}
+
+/**
+ * Difficulty band from the request analysis: the 0–1 difficulty score when
+ * present (<0.34 easy, <0.67 medium, else hard), else the complexity level.
+ */
+export function difficultyBand(analysis: {
+  complexity: { complexity: string; signals?: { difficultyScore?: number } };
+}): DifficultyBand {
+  const d = analysis.complexity.signals?.difficultyScore;
+  if (typeof d === "number" && Number.isFinite(d)) {
+    if (d < 0.34) return "easy";
+    if (d < 0.67) return "medium";
+    return "hard";
+  }
+  switch (analysis.complexity.complexity) {
+    case "LOW":
+      return "easy";
+    case "HIGH":
+      return "hard";
+    default:
+      return "medium";
+  }
+}
+
+/**
+ * Bayesian blend of tier prior, eval evidence and live evidence.
+ */
+export function predictQuality(
+  candidate: Pick<ModelCandidate, "modelId" | "tier">,
+  taskType: RoutingTaskType | string,
+  band: DifficultyBand,
+  table: QualityTable,
+): QualityPrediction {
+  const tierPrior = (candidate.tier && TIER_PRIORS[candidate.tier.toUpperCase()]) || UNKNOWN_TIER_PRIOR;
+  let num = tierPrior[band] * TIER_PRIOR_WEIGHT;
+  let den = TIER_PRIOR_WEIGHT;
+  let samples = 0;
+  const sources = ["tier"];
+
+  const evalEntry = table.priors.get(priorKey(candidate.modelId, taskType, band));
+  if (evalEntry && evalEntry.samples > 0 && Number.isFinite(evalEntry.passRate)) {
+    num += evalEntry.passRate * evalEntry.samples;
+    den += evalEntry.samples;
+    samples += evalEntry.samples;
+    sources.push(`eval:${evalEntry.samples}`);
+  }
+
+  const liveEntry = table.live.get(liveKey(candidate.modelId, taskType));
+  if (liveEntry && liveEntry.samples > 0 && Number.isFinite(liveEntry.meanQuality)) {
+    const n = Math.min(liveEntry.samples, LIVE_SAMPLE_CAP);
+    num += liveEntry.meanQuality * n;
+    den += n;
+    samples += n;
+    sources.push(`live:${n}`);
+  }
+
+  return { p: round4(num / den), samples, sources };
+}
+
+/**
+ * Quality bar for a policy. ROUTING_QUALITY_BAR (0–1) overrides.
+ */
+export function qualityBar(policy: string, raw = process.env.ROUTING_QUALITY_BAR): number {
+  if (raw !== undefined && raw.trim() !== "") {
+    const v = Number(raw);
+    if (Number.isFinite(v) && v >= 0 && v <= 1) return v;
+  }
+  return POLICY_QUALITY_BARS[policy] ?? DEFAULT_QUALITY_BAR;
+}
+
+const usd = (n: number) => `$${n.toFixed(5)}`;
+
+/**
+ * Among scored candidates with p ≥ bar, pick the lowest projected cost
+ * (ties: higher p, then original score order). If none clears the bar,
+ * pick the highest p (ties: lower cost, then score order).
+ *
+ * `scored` must be non-empty; `predictions` is keyed by modelId.
+ */
+export function selectByQuality(
+  scored: ModelScore[],
+  predictions: Map<string, QualityPrediction>,
+  bar: number,
+): { selected: ModelScore; reason: string } {
+  const rows = scored.map((s, index) => ({
+    s,
+    index,
+    p: predictions.get(s.candidate.modelId)?.p ?? 0,
+    cost: s.factors.projectedCost,
+  }));
+
+  const qualified = rows.filter((r) => r.p >= bar);
+
+  if (qualified.length > 0) {
+    qualified.sort((a, b) => a.cost - b.cost || b.p - a.p || a.index - b.index);
+    const best = qualified[0];
+    return {
+      selected: best.s,
+      reason:
+        `${best.s.candidate.displayName} is the cheapest of ${qualified.length} model(s) ` +
+        `predicted to clear the quality bar (p=${best.p.toFixed(2)} ≥ bar ${bar.toFixed(2)}, ${usd(best.cost)})`,
+    };
+  }
+
+  rows.sort((a, b) => b.p - a.p || a.cost - b.cost || a.index - b.index);
+  const best = rows[0];
+  return {
+    selected: best.s,
+    reason:
+      `no model is predicted to clear the quality bar ${bar.toFixed(2)}; ` +
+      `${best.s.candidate.displayName} has the highest predicted quality (p=${best.p.toFixed(2)}, ${usd(best.cost)})`,
+  };
+}

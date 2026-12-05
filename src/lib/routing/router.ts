@@ -54,6 +54,17 @@ import { resolvePolicy } from "./policies";
 import { applyEmbeddingClassifier } from "./classifier-runtime";
 import { loadRoutingCandidates } from "./database";
 import { persistRoutingDecision } from "./persistence";
+import {
+  difficultyBand,
+  predictQuality,
+  qualityBar,
+  qualityMode,
+  selectByQuality,
+  type QualityMode,
+  type QualityPrediction,
+  type QualityTable,
+} from "./quality";
+import { loadQualityTable } from "./quality-store";
 
 // ─────────────────────────────────────────────────────
 // TYPES
@@ -68,6 +79,21 @@ export interface RouterOptions {
 
   /** Pre-loaded model candidates (for pure routing) */
   models: ModelCandidate[];
+
+  /**
+   * Optional quality table (step 4). When given, the quality predictor
+   * runs in `qualityMode` (default "on"); omitted → unchanged routing.
+   */
+  quality?: QualityTable;
+
+  /** Predictor mode when `quality` is given (default "on"). */
+  qualityMode?: Exclude<QualityMode, "off">;
+}
+
+/** Quality predictor input for one pipeline run. */
+interface QualityOptions {
+  mode: Exclude<QualityMode, "off">;
+  table: QualityTable;
 }
 
 /**
@@ -117,7 +143,8 @@ function executeRoutingPipeline(
   request: RoutingRequest,
   models: ModelCandidate[],
   policyOpt?: string | RoutingPolicy,
-  explicit = false
+  explicit = false,
+  quality?: QualityOptions
 ): RoutingResult {
   // 1. Analyze the request
   const analysis = analyzeRequest(
@@ -164,8 +191,14 @@ function executeRoutingPipeline(
     analysis.complexity.complexity
   );
 
-  // 7. Select best candidate
-  const selected = scored[0];
+  // 7. Select best candidate; the quality predictor (step 4) may choose
+  //    instead in "on" mode. Explicit model requests never use it.
+  const qualityPick =
+    quality && !explicit && !quality.table.unavailable
+      ? runQualityPredictor(scored, analysis, policy.name, quality)
+      : undefined;
+  const selected =
+    qualityPick && quality?.mode === "on" ? qualityPick.selected : scored[0];
 
   // 8. Provider-diverse fallback ordering, then the optional projected-cost
   //    ceiling (ROUTING_MAX_FALLBACK_COST_MULTIPLIER; unset → no change)
@@ -189,10 +222,12 @@ function executeRoutingPipeline(
     reason: "",
     timestamp: new Date(),
   };
+  if (qualityPick) decision.quality = qualityPick.info;
 
   // 10. Generate human-readable explanation
   decision.reason =
     explainDecision(decision) + describeFallbackCostFilter(costFilter, costCeiling);
+  if (qualityPick) decision.reason += " " + qualityPick.sentence;
 
   return {
     success: true,
@@ -219,7 +254,15 @@ export function route(
   options: RouterOptions
 ): RoutingResult {
   try {
-    return executeRoutingPipeline(request, options.models, options.policy);
+    return executeRoutingPipeline(
+      request,
+      options.models,
+      options.policy,
+      false,
+      options.quality
+        ? { mode: options.qualityMode ?? "on", table: options.quality }
+        : undefined
+    );
   } catch (error) {
     return {
       success: false,
@@ -304,11 +347,20 @@ export async function routeWithDatabase(
     //    default). Falls back to the unchanged request on any failure.
     const classified = await applyEmbeddingClassifier(request);
 
-    // 4. Run pure routing pipeline
+    // 4. Optional quality predictor (ROUTING_QUALITY_MODE; off by
+    //    default). The loader is cached and never throws; a failed load is
+    //    flagged and the pipeline then behaves as "off".
+    const mode = qualityMode();
+    const quality: QualityOptions | undefined =
+      mode === "off" ? undefined : { mode, table: await loadQualityTable() };
+
+    // 5. Run pure routing pipeline
     return executeRoutingPipeline(
       classified,
       candidates,
-      options?.policy
+      options?.policy,
+      false,
+      quality
     );
   } catch (error) {
     return {
@@ -369,6 +421,62 @@ export async function routeAndPersist(
 // ─────────────────────────────────────────────────────
 // INTERNAL HELPERS
 // ─────────────────────────────────────────────────────
+
+const usd5 = (n: number) => `$${n.toFixed(5)}`;
+
+/**
+ * Predict quality for every scored candidate and pick the cheapest one
+ * clearing the policy's bar. Returns the pick, the decision field and one
+ * explanation sentence.
+ */
+function runQualityPredictor(
+  scored: RoutingDecision["candidates"],
+  analysis: ReturnType<typeof analyzeRequest>,
+  policyName: string,
+  quality: QualityOptions
+) {
+  const band = difficultyBand(analysis);
+  const bar = qualityBar(policyName);
+  const predictions = new Map<string, QualityPrediction>();
+  for (const s of scored) {
+    predictions.set(
+      s.candidate.modelId,
+      predictQuality(s.candidate, analysis.taskType, band, quality.table)
+    );
+  }
+
+  const { selected, reason } = selectByQuality(scored, predictions, bar);
+  const evidence = [...predictions.values()].some((p) => p.samples > 0);
+  const dataNote = evidence
+    ? ""
+    : " No eval priors or live outcomes yet; predictions use the tier prior only.";
+
+  const top = scored[0];
+  const pickedP = predictions.get(selected.candidate.modelId)!.p;
+  const sentence =
+    quality.mode === "shadow"
+      ? `Quality shadow: would pick ${selected.candidate.displayName} ` +
+        `(p=${pickedP.toFixed(2)} ${pickedP >= bar ? "≥" : "<"} bar ${bar.toFixed(2)}, ` +
+        `${usd5(selected.factors.projectedCost)} vs ${usd5(top.factors.projectedCost)}).` +
+        dataNote
+      : `Quality (${band}, bar ${bar.toFixed(2)}): ${reason}.` + dataNote;
+
+  return {
+    selected,
+    sentence,
+    info: {
+      mode: quality.mode,
+      bar,
+      band,
+      predictions: scored.map((s) => ({
+        modelId: s.candidate.modelId,
+        ...predictions.get(s.candidate.modelId)!,
+      })),
+      pickedModelId: selected.candidate.modelId,
+      reason,
+    } satisfies NonNullable<RoutingDecision["quality"]>,
+  };
+}
 
 /**
  * Parse ROUTING_EXCLUDED_MODELS: comma-separated "<provider>/<modelIdentifier>"
