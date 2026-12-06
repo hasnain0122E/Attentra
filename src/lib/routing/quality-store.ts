@@ -83,6 +83,39 @@ export const LIVE_QUALITY_SQL = `
   GROUP BY "executedModelId", "taskType"
 `;
 
+/**
+ * Band-level live aggregate; $1 = window start. Band from complexity:
+ * LOW → easy, MEDIUM → medium, HIGH → hard (rows without complexity skipped).
+ */
+export const LIVE_BAND_QUALITY_SQL = `
+  SELECT "executedModelId" AS "modelId",
+         "taskType",
+         "complexity"::text AS "complexity",
+         COUNT(*)::int AS samples,
+         AVG(${QUALITY_SQL_CASE})::float AS "meanQuality"
+  FROM "RequestOutcome"
+  WHERE "createdAt" >= $1
+    AND "errored" = false
+    AND "executedModelId" IS NOT NULL
+    AND "taskType" IS NOT NULL
+    AND "complexity" IS NOT NULL
+  GROUP BY "executedModelId", "taskType", "complexity"
+`;
+
+const COMPLEXITY_TO_BAND: Record<string, DifficultyBand> = {
+  LOW: "easy",
+  MEDIUM: "medium",
+  HIGH: "hard",
+};
+
+interface LiveBandRow {
+  modelId: string;
+  taskType: string;
+  complexity: string | null;
+  samples: number | bigint;
+  meanQuality: number | string | null;
+}
+
 interface LiveRow {
   modelId: string;
   taskType: string;
@@ -101,7 +134,11 @@ interface PriorRow {
 const BANDS = new Set(["easy", "medium", "hard"]);
 
 /** Build a table from raw rows (exported for tests). */
-export function rowsToQualityTable(priorRows: PriorRow[], liveRows: LiveRow[]): QualityTable {
+export function rowsToQualityTable(
+  priorRows: PriorRow[],
+  liveRows: LiveRow[],
+  bandRows: LiveBandRow[] = [],
+): QualityTable {
   const table = emptyQualityTable();
   for (const r of priorRows) {
     if (!BANDS.has(r.difficulty)) continue;
@@ -116,6 +153,13 @@ export function rowsToQualityTable(priorRows: PriorRow[], liveRows: LiveRow[]): 
     if (!Number.isFinite(meanQuality) || samples <= 0) continue;
     table.live.set(liveKey(r.modelId, r.taskType), { meanQuality, samples });
   }
+  for (const r of bandRows) {
+    const band = r.complexity ? COMPLEXITY_TO_BAND[r.complexity] : undefined;
+    const meanQuality = r.meanQuality === null ? NaN : Number(r.meanQuality);
+    const samples = Number(r.samples);
+    if (!band || !Number.isFinite(meanQuality) || samples <= 0) continue;
+    table.liveBand.set(priorKey(r.modelId, r.taskType, band), { meanQuality, samples });
+  }
   return table;
 }
 
@@ -128,13 +172,14 @@ export async function loadQualityTable(now: number = Date.now()): Promise<Qualit
 
   try {
     const since = new Date(now - LIVE_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-    const [priorRows, liveRows] = await Promise.all([
+    const [priorRows, liveRows, bandRows] = await Promise.all([
       prisma.modelQualityPrior.findMany({
         select: { modelId: true, taskType: true, difficulty: true, samples: true, passRate: true },
       }),
       prisma.$queryRawUnsafe<LiveRow[]>(LIVE_QUALITY_SQL, since),
+      prisma.$queryRawUnsafe<LiveBandRow[]>(LIVE_BAND_QUALITY_SQL, since),
     ]);
-    const table = rowsToQualityTable(priorRows, liveRows);
+    const table = rowsToQualityTable(priorRows, liveRows, bandRows);
     cache = { at: now, table };
     return table;
   } catch (error) {

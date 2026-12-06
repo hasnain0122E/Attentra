@@ -65,6 +65,7 @@ import {
   type QualityTable,
 } from "./quality";
 import { loadQualityTable } from "./quality-store";
+import { banditMode, hashSeed, runBandit, type BanditMode, type BanditResult } from "./bandit";
 
 // ─────────────────────────────────────────────────────
 // TYPES
@@ -88,6 +89,17 @@ export interface RouterOptions {
 
   /** Predictor mode when `quality` is given (default "on"). */
   qualityMode?: Exclude<QualityMode, "off">;
+
+  /**
+   * Bandit mode (step 5). Needs `quality` (the table); default: no bandit.
+   */
+  banditMode?: Exclude<BanditMode, "off">;
+}
+
+/** Bandit input for one pipeline run. */
+interface BanditOptions {
+  mode: Exclude<BanditMode, "off">;
+  table: QualityTable;
 }
 
 /** Quality predictor input for one pipeline run. */
@@ -144,7 +156,8 @@ function executeRoutingPipeline(
   models: ModelCandidate[],
   policyOpt?: string | RoutingPolicy,
   explicit = false,
-  quality?: QualityOptions
+  quality?: QualityOptions,
+  bandit?: BanditOptions
 ): RoutingResult {
   // 1. Analyze the request
   const analysis = analyzeRequest(
@@ -197,8 +210,16 @@ function executeRoutingPipeline(
     quality && !explicit && !quality.table.unavailable
       ? runQualityPredictor(scored, analysis, policy.name, quality)
       : undefined;
-  const selected =
+  const phase4Selected =
     qualityPick && quality?.mode === "on" ? qualityPick.selected : scored[0];
+
+  // 7b. Optional bandit (step 5). Any failure behaves as "off".
+  const banditPick =
+    bandit && !explicit && !bandit.table.unavailable
+      ? runBanditStep(request, scored, analysis, policy.name, bandit)
+      : undefined;
+  const selected =
+    banditPick && bandit?.mode === "on" ? banditPick.result.pick : phase4Selected;
 
   // 8. Provider-diverse fallback ordering, then the optional projected-cost
   //    ceiling (ROUTING_MAX_FALLBACK_COST_MULTIPLIER; unset → no change)
@@ -228,6 +249,10 @@ function executeRoutingPipeline(
   decision.reason =
     explainDecision(decision) + describeFallbackCostFilter(costFilter, costCeiling);
   if (qualityPick) decision.reason += " " + qualityPick.sentence;
+  if (banditPick) {
+    decision.bandit = banditPick.info;
+    decision.reason += " " + banditPick.sentence;
+  }
 
   return {
     success: true,
@@ -261,6 +286,9 @@ export function route(
       false,
       options.quality
         ? { mode: options.qualityMode ?? "on", table: options.quality }
+        : undefined,
+      options.quality && options.banditMode
+        ? { mode: options.banditMode, table: options.quality }
         : undefined
     );
   } catch (error) {
@@ -350,9 +378,16 @@ export async function routeWithDatabase(
     // 4. Optional quality predictor (ROUTING_QUALITY_MODE; off by
     //    default). The loader is cached and never throws; a failed load is
     //    flagged and the pipeline then behaves as "off".
+    //    The bandit (ROUTING_BANDIT_MODE, step 5) needs the same table, so
+    //    it is loaded when either mode is not "off".
     const mode = qualityMode();
+    const bMode = banditMode();
+    const table =
+      mode !== "off" || bMode !== "off" ? await loadQualityTable() : undefined;
     const quality: QualityOptions | undefined =
-      mode === "off" ? undefined : { mode, table: await loadQualityTable() };
+      mode === "off" || !table ? undefined : { mode, table };
+    const bandit: BanditOptions | undefined =
+      bMode === "off" || !table ? undefined : { mode: bMode, table };
 
     // 5. Run pure routing pipeline
     return executeRoutingPipeline(
@@ -360,7 +395,8 @@ export async function routeWithDatabase(
       candidates,
       options?.policy,
       false,
-      quality
+      quality,
+      bandit
     );
   } catch (error) {
     return {
@@ -423,6 +459,78 @@ export async function routeAndPersist(
 // ─────────────────────────────────────────────────────
 
 const usd5 = (n: number) => `$${n.toFixed(5)}`;
+
+/**
+ * Seed for the bandit's PRNG. The request id (metadata.requestId) when
+ * present, so one request always routes the same way; otherwise the last
+ * user message plus the current minute (identical prompts within a minute
+ * route identically).
+ */
+export function banditSeed(request: RoutingRequest, now: number = Date.now()): string {
+  const id = request.metadata?.requestId;
+  if (typeof id === "string" && id.length > 0) return `req:${id}`;
+  const lastUser =
+    [...request.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  return `msg:${hashSeed(lastUser)}:${Math.floor(now / 60_000)}`;
+}
+
+/**
+ * Run the bandit; returns undefined on any error (behave as "off").
+ */
+function runBanditStep(
+  request: RoutingRequest,
+  scored: RoutingDecision["candidates"],
+  analysis: ReturnType<typeof analyzeRequest>,
+  policyName: string,
+  bandit: BanditOptions
+):
+  | { result: BanditResult; sentence: string; info: NonNullable<RoutingDecision["bandit"]> }
+  | undefined {
+  try {
+    const band = difficultyBand(analysis);
+    const result = runBandit({
+      scored,
+      table: bandit.table,
+      taskType: analysis.taskType,
+      band,
+      policyName,
+      seed: banditSeed(request),
+    });
+    const arm = result.arms.find((a) => a.modelId === result.pick.candidate.modelId)!;
+    const explored = result.explored ? "yes" : "no";
+    const name = result.pick.candidate.displayName;
+    const floor = result.floorFallback
+      ? " No model cleared the safety floor; used the quality pick."
+      : "";
+    const sentence =
+      bandit.mode === "shadow"
+        ? `Bandit shadow: would pick ${name} (mean ${arm.mean.toFixed(2)}, sample ${arm.sample.toFixed(2)}, explored: ${explored}).${floor}`
+        : `Bandit: ${name} (mean ${arm.mean.toFixed(2)}, sample ${arm.sample.toFixed(2)}; ` +
+          `${result.explored ? "exploration" : "best expected value"}).${floor}`;
+    return {
+      result,
+      sentence,
+      info: {
+        mode: bandit.mode,
+        band,
+        costWeight: result.costWeight,
+        maxExplore: result.maxExplore,
+        pickedModelId: result.pick.candidate.modelId,
+        greedyModelId: result.greedy.candidate.modelId,
+        explored: result.explored,
+        cappedToGreedy: result.cappedToGreedy,
+        floorFallback: result.floorFallback,
+        arms: result.arms,
+      },
+    };
+  } catch (error) {
+    console.warn(
+      "[routing] Bandit failed; routing without it.",
+      error instanceof Error ? error.message : "unknown"
+    );
+    return undefined;
+  }
+}
 
 /**
  * Predict quality for every scored candidate and pick the cheapest one

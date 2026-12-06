@@ -18,6 +18,7 @@ vi.mock("@/lib/prisma", () => ({
 
 import {
   CACHE_TTL_MS,
+  LIVE_BAND_QUALITY_SQL,
   LIVE_QUALITY_SQL,
   QUALITY_SQL_CASE,
   loadQualityTable,
@@ -56,6 +57,32 @@ describe("SQL quality CASE matches computeOutcomeQuality", () => {
     );
     expect(LIVE_QUALITY_SQL).toContain('"errored" = false');
     expect(LIVE_QUALITY_SQL).toContain('"executedModelId" IS NOT NULL');
+  });
+});
+
+describe("band-level live evidence (step 5)", () => {
+  it("the band SQL groups by complexity and excludes errored rows", () => {
+    expect(LIVE_BAND_QUALITY_SQL).toContain('GROUP BY "executedModelId", "taskType", "complexity"');
+    expect(LIVE_BAND_QUALITY_SQL).toContain('"errored" = false');
+    expect(LIVE_BAND_QUALITY_SQL).toContain(QUALITY_SQL_CASE);
+  });
+
+  it("maps LOW/MEDIUM/HIGH to easy/medium/hard", async () => {
+    mockFindMany.mockResolvedValue([]);
+    mockQueryRaw
+      .mockResolvedValueOnce([{ modelId: "m1", taskType: "CODING", samples: 30, meanQuality: 0.7 }])
+      .mockResolvedValueOnce([
+        { modelId: "m1", taskType: "CODING", complexity: "LOW", samples: 12, meanQuality: 0.9 },
+        { modelId: "m1", taskType: "CODING", complexity: "HIGH", samples: 18, meanQuality: "0.5" },
+        { modelId: "m1", taskType: "CODING", complexity: null, samples: 5, meanQuality: 0.1 },
+      ]);
+
+    const t = await loadQualityTable(2_000_000);
+    expect([...t.live]).toEqual([["m1|CODING", { meanQuality: 0.7, samples: 30 }]]);
+    expect([...t.liveBand]).toEqual([
+      ["m1|CODING|easy", { meanQuality: 0.9, samples: 12 }],
+      ["m1|CODING|hard", { meanQuality: 0.5, samples: 18 }],
+    ]);
   });
 });
 

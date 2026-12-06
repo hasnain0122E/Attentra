@@ -114,3 +114,65 @@ held-out items only, next to `balanced` and `oracle` on the same items. If
 the run has no graded results, it uses `ModelQualityPrior` from the
 database. Re-running with `--save` refreshes those priors, so the
 predictor improves as the eval set grows.
+
+## Self-tuning router (step 5)
+
+A contextual bandit (Thompson sampling, `src/lib/routing/bandit.ts`) keeps
+learning from real outcomes and shifts traffic towards the model with the
+best quality for the money in each context (task type × difficulty band).
+
+**How it learns.** Each candidate's answer quality is `Beta(a, b)`:
+
+- prior from the Phase 4 prediction `p` (tier prior + eval priors):
+  `a0 = p·10`, `b0 = (1 − p)·10`;
+- live evidence as fractional successes: `a += q̄·n`, `b += (1 − q̄)·n`, with
+  `n ≤ 200`. The band-level live entry is used once it has ≥ 10 samples,
+  otherwise the task-level one. Live evidence is added here only, never
+  also inside `p`, so it is not counted twice.
+
+Errored requests are never evidence (errors are availability, handled by
+fallback), so Gemini stays routable with an unpaid key.
+
+For each request it samples `θ` per candidate and picks the highest
+`θ − λ · projectedCost / maxProjectedCost`. The **greedy** pick uses the
+posterior mean instead of a sample; the request **explored** when the two
+differ. Randomness is seeded from the request id (`metadata.requestId`;
+without one, the last user message plus the current minute), so a request
+always routes the same way.
+
+**Safety floor.** Only candidates whose posterior mean is at least
+`qualityBar(policy) − 0.10` can be picked. If none qualifies, the Phase 4
+quality pick is used. Fallbacks are built exactly as before from the
+remaining candidates. Explicit model requests ignore the bandit.
+
+**Modes** (`ROUTING_BANDIT_MODE`):
+
+| Mode | Effect |
+|---|---|
+| `off` (default) | Routing is unchanged (including Phase 4 behaviour). |
+| `shadow` | Selection is unchanged; the explanation ends with `Bandit shadow: would pick …` and the arms are stored in `RoutingDecision.candidateModels.bandit`. |
+| `on` | The bandit pick is selected; the explanation says whether it was exploration. |
+
+**Knobs**
+
+- `ROUTING_BANDIT_COST_WEIGHT` (λ, 0–2): unset → `cost_optimized` 0.5,
+  `balanced` 0.3, `speed_first` 0.3, `quality_first` 0.1.
+- `ROUTING_BANDIT_MAX_EXPLORE` (0–1, default 0.15): the largest share of
+  requests allowed to explore; the rest go to the greedy pick.
+
+**Rollout**
+
+1. `off` (default).
+2. `shadow`: watch `npm run bandit:report -- --days 7` (traffic share per
+   model, exploration rate and posterior means per task × band).
+3. `on` with a small cap, e.g. `ROUTING_BANDIT_MAX_EXPLORE=0.05`.
+4. Raise the cap towards 0.15 once the report looks healthy.
+
+**Offline simulation (free).**
+`npm run bandit:simulate -- --results reports/evals/<runId>/results.jsonl`
+replays an eval run without any API call: each round draws a held-out
+item, the bandit picks a model, and the real judge score (`(score − 1)/4`)
+is fed back as live evidence. Failed answers give no evidence. It prints
+pass rate, mean cost, cost per good answer and cumulative regret against
+the oracle for the bandit, the Phase 4 quality pick, always-cheapest and
+the oracle.

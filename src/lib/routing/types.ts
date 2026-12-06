@@ -346,6 +346,31 @@ export interface RoutingDecision {
    * absent when the mode is off or the request named an explicit model).
    */
   quality?: RoutingQualityInfo;
+
+  /**
+   * Bandit details (ROUTING_BANDIT_MODE shadow/on only; absent when off or
+   * when the request named an explicit model).
+   */
+  bandit?: RoutingBanditInfo;
+}
+
+/** Contextual bandit output attached to a routing decision (step 5). */
+export interface RoutingBanditInfo {
+  mode: "shadow" | "on";
+  band: "easy" | "medium" | "hard";
+  costWeight: number;
+  maxExplore: number;
+  /** The bandit's pick (selected in "on", not in "shadow"). */
+  pickedModelId: string;
+  /** Best pick by posterior mean (no sampling). */
+  greedyModelId: string;
+  /** The pick came from exploration (sample differs from greedy, under the cap). */
+  explored: boolean;
+  /** Exploration was wanted but the cap sent the request to greedy. */
+  cappedToGreedy: boolean;
+  /** No arm cleared the safety floor; the Phase 4 pick was used. */
+  floorFallback: boolean;
+  arms: Array<{ modelId: string; a: number; b: number; mean: number; sample: number; utility: number }>;
 }
 
 /** Quality predictor output attached to a routing decision (step 4). */

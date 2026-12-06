@@ -107,6 +107,27 @@ describe("predictQuality", () => {
     });
   });
 
+  it("prefers band-level live evidence at ≥ 10 samples (step 5)", () => {
+    const t = emptyQualityTable();
+    t.live.set(liveKey("m", "chat"), { meanQuality: 0.6, samples: 10 });
+    t.liveBand.set(priorKey("m", "chat", "easy"), { meanQuality: 1, samples: 9 });
+    // 9 band samples: task-level used → (0.8·5 + 0.6·10) / 15 = 0.6667
+    expect(predictQuality(cand("m", "LIGHT"), "chat", "easy", t)).toEqual({
+      p: 0.6667,
+      samples: 10,
+      sources: ["tier", "live:10"],
+    });
+    t.liveBand.set(priorKey("m", "chat", "easy"), { meanQuality: 1, samples: 15 });
+    // (0.8·5 + 1·15) / 20 = 0.95
+    expect(predictQuality(cand("m", "LIGHT"), "chat", "easy", t)).toEqual({
+      p: 0.95,
+      samples: 15,
+      sources: ["tier", "live-band:15"],
+    });
+    // Other band falls back to task level
+    expect(predictQuality(cand("m", "LIGHT"), "chat", "hard", t).sources).toEqual(["tier", "live:10"]);
+  });
+
   it("caps live samples at 200", () => {
     const t = emptyQualityTable();
     t.live.set(liveKey("m", "chat"), { meanQuality: 0.2, samples: 5000 });
