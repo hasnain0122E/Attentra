@@ -10,7 +10,17 @@ export {
   oraclePick,
   summarizeRunCosts,
 } from "./aggregate";
-export { estimateEvalCost } from "./estimate";
+export { estimateEvalCost, estimateJobsCost } from "./estimate";
+export {
+  isLengthFinish,
+  isTruncated,
+  planJob,
+  retryBudget,
+  summarizeFailures,
+  MAX_RETRY_TOKENS,
+  RERUNNABLE_ERROR_CODES,
+} from "./truncation";
+export type { FailureSummaryRow, JobPlan } from "./truncation";
 export type { EvalCostEstimate, PricedModel } from "./estimate";
 export type { PolicyOutcome, QualityCell } from "./aggregate";
 export { renderEvalReport } from "./report";

@@ -9,6 +9,7 @@ import {
   buildQualityMatrix,
   datasetCoverage,
   estimateEvalCost,
+  estimateJobsCost,
   evaluatePolicy,
   evaluatePolicyWithFallback,
   judgesFor,
@@ -16,7 +17,11 @@ import {
   parseEvalDataset,
   parseJudgeVerdict,
   renderEvalReport,
+  isTruncated,
+  planJob,
+  retryBudget,
   selectPerTask,
+  summarizeFailures,
   summarizeRunCosts,
   type EvalItem,
   type EvalResult,
@@ -273,6 +278,107 @@ describe("dry-run estimate", () => {
     expect(est.answers).toEqual({ low: 0.0006, high: 0.0021 });
     expect(est.judges.low).toBeCloseTo(1.5 * (0.0003 + 0.00375), 6);
     expect(est.judges.high).toBeCloseTo(1.5 * (0.0003 + 0.015), 6);
-    expect(est.total.high).toBeCloseTo(0.0021 + 0.02295, 6);
+    // one possible retry at min(1000 × 4, 16384) = 4000 output tokens
+    expect(est.retries).toEqual({ low: 0, high: 0.0081 });
+    expect(est.total.low).toBeCloseTo(0.0006 + 1.5 * (0.0003 + 0.00375), 6);
+    expect(est.total.high).toBeCloseTo(0.0021 + 0.0081 + 0.02295, 6);
+  });
+
+  it("re-runs start at the larger budget (no further retry); grade-only jobs cost judges only", () => {
+    const item = { id: "i", task: "CODING", difficulty: "hard", prompt: "x".repeat(400), rubric: "r", maxTokens: 2048 } as EvalItem;
+    const model = { providerId: "openai", inputPricePer1k: 0.001, outputPricePer1k: 0.002 };
+    const judge = { providerId: "anthropic", inputPricePer1k: 0.003, outputPricePer1k: 0.015 };
+    const rerun = estimateJobsCost([{ item, model, answer: true, startTokens: 8192 }], 4096);
+    expect(rerun.answers.high).toBeCloseTo(0.0001 + 8.192 * 0.002, 6);
+    expect(rerun.retries.high).toBe(0);
+    const gradeOnly = estimateJobsCost([{ item, model, answer: false }], 4096, judge);
+    expect(gradeOnly.answers).toEqual({ low: 0, high: 0 });
+    expect(gradeOnly.judges.high).toBeGreaterThan(0);
+  });
+});
+
+describe("truncation", () => {
+  it("length finish reasons from every provider", () => {
+    for (const reason of ["length", "max_tokens", "MAX_TOKENS", "max_output_tokens", " Length "]) {
+      expect(isTruncated({ finishReason: reason, answer: "partial", outputTokens: 10 }, 4096)).toBe(true);
+    }
+    for (const reason of ["stop", "end_turn", "STOP", "unknown", undefined]) {
+      expect(isTruncated({ finishReason: reason, answer: "done", outputTokens: 4096 }, 4096)).toBe(false);
+    }
+  });
+
+  it("empty answer at ≥ 90% of max_tokens is truncated; below is not", () => {
+    expect(isTruncated({ finishReason: "stop", answer: "", outputTokens: 2048 }, 2048)).toBe(true);
+    expect(isTruncated({ answer: "  ", outputTokens: 3687 }, 4096)).toBe(true); // 90.0%
+    expect(isTruncated({ answer: "", outputTokens: 3686 }, 4096)).toBe(false);
+    expect(isTruncated({ answer: undefined, outputTokens: undefined }, 4096)).toBe(false); // provider error
+  });
+
+  it("retry budget is min(4×, 16384)", () => {
+    expect(retryBudget(1500)).toBe(6000);
+    expect(retryBudget(2048)).toBe(8192);
+    expect(retryBudget(4096)).toBe(16384);
+    expect(retryBudget(8000)).toBe(16384);
+  });
+
+  it("--rerun-failed re-runs only EMPTY_ANSWER / TRUNCATED, never provider errors", () => {
+    const base = { itemId: "i", task: "CODING", difficulty: "hard", modelId: "m", modelIdentifier: "m", providerId: "p" } as const;
+    const failed = (errorCode: string) => ({ ...base, success: false, errorCode }) as EvalResult;
+    const on = { noJudge: false, rerunFailed: true };
+    const off = { noJudge: false, rerunFailed: false };
+    expect(planJob(undefined, off)).toBe("answer");
+    expect(planJob(failed("EMPTY_ANSWER"), on)).toBe("rerun");
+    expect(planJob(failed("TRUNCATED"), on)).toBe("rerun");
+    expect(planJob(failed("EMPTY_ANSWER"), off)).toBe("skip");
+    for (const code of ["MODEL_UNAVAILABLE", "AUTHENTICATION_ERROR", "RATE_LIMIT", "PROVIDER_NOT_CONFIGURED"]) {
+      expect(planJob(failed(code), on)).toBe("skip");
+    }
+    expect(planJob({ ...base, success: true } as EvalResult, on)).toBe("grade");
+    expect(planJob({ ...base, success: true } as EvalResult, { noJudge: true, rerunFailed: true })).toBe("skip");
+    expect(planJob({ ...base, success: true, score: 4 } as EvalResult, on)).toBe("skip");
+  });
+});
+
+describe("failures section", () => {
+  const base = { task: "CODING", difficulty: "hard", providerId: "p" } as const;
+  const results = [
+    { ...base, itemId: "a", modelId: "n", modelIdentifier: "nano", success: false, errorCode: "TRUNCATED", retriedMaxTokens: 8192, costUsd: 0.002 },
+    { ...base, itemId: "b", modelId: "n", modelIdentifier: "nano", success: true, score: 4, retriedMaxTokens: 8192, latencyMs: 900, costUsd: 0.003 },
+    { ...base, itemId: "c", modelId: "g", modelIdentifier: "gemini", success: false, errorCode: "AUTHENTICATION_ERROR", costUsd: 0 },
+    { ...base, itemId: "d", modelId: "g", modelIdentifier: "gemini", success: false, errorCode: "AUTHENTICATION_ERROR", costUsd: 0 },
+  ] as EvalResult[];
+
+  it("counts failures by code per model and retried answers", () => {
+    expect(summarizeFailures(results)).toEqual([
+      { modelIdentifier: "gemini", answers: 2, failed: 2, byCode: { AUTHENTICATION_ERROR: 2 }, retried: 0 },
+      { modelIdentifier: "nano", answers: 2, failed: 1, byCode: { TRUNCATED: 1 }, retried: 2 },
+    ]);
+  });
+
+  it("renders the section; failures still score 1; latency is — without a successful answer", () => {
+    const matrix = buildQualityMatrix(results);
+    const gemini = matrix.find((c) => c.modelId === "g")!;
+    expect(gemini.meanScore).toBe(1);
+    expect(gemini.latencySamples).toBe(0);
+    const md = renderEvalReport({ runId: "x", itemCount: 4, models: [], judges: [], policies: [], baselineName: "", matrix, failures: summarizeFailures(results) });
+    expect(md.slice(md.indexOf("## Failures"))).toMatchInlineSnapshot(`
+      "## Failures
+
+      Failed answers count as score 1. 3 failed · 2 needed the larger token budget (retried once).
+
+      | Model | Answers | Failed | By error code | Retried with larger budget |
+      |---|---|---|---|---|
+      | gemini | 2 | 2 | AUTHENTICATION_ERROR 2 | 0 |
+      | nano | 2 | 1 | TRUNCATED 1 | 2 |
+      "
+    `);
+    expect(md).toContain("| CODING | hard | gemini | 2 | 1.00 | 0.0% | $0.000000 | — |");
+    expect(md).toContain("| 900 ms |"); // nano: the successful answer only
+    expect(md).not.toContain("| 0 ms |");
+  });
+
+  it("no failures input → no section (older callers unchanged)", () => {
+    const md = renderEvalReport({ runId: "x", itemCount: 0, models: [], judges: [], policies: [], baselineName: "", matrix: [] });
+    expect(md).not.toContain("## Failures");
   });
 });

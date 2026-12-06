@@ -17,6 +17,8 @@ export interface QualityCell {
   passRate: number;
   meanCostUsd: number;
   meanLatencyMs: number;
+  /** Successful answers behind meanLatencyMs (0 → no latency to show). */
+  latencySamples?: number;
 }
 
 const round = (n: number, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
@@ -53,6 +55,7 @@ export function buildQualityMatrix(results: EvalResult[]): QualityCell[] {
       meanLatencyMs: latencies.length
         ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length)
         : 0,
+      latencySamples: latencies.length,
     });
   }
 
