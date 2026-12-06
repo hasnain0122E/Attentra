@@ -1,0 +1,313 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 1`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9728 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 2`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9728 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 3`] = `
+{
+  "fallbacks": [
+    "claude-heavy",
+    "gemini-flash",
+    "gpt-mini",
+    "claude-mid",
+  ],
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9745 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-heavy (anthropic), gemini-flash (google), gpt-mini (openai), claude-mid (anthropic)",
+  "selected": "gpt-big",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 4`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9811 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 5`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9811 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 6`] = `
+{
+  "fallbacks": [
+    "claude-mid",
+    "gemini-flash",
+    "gpt-mini",
+    "claude-heavy",
+  ],
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9786 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-mid (anthropic), gemini-flash (google), gpt-mini (openai), claude-heavy (anthropic)",
+  "selected": "gpt-big",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 7`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9233 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 8`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9233 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 9`] = `
+{
+  "fallbacks": [
+    "claude-heavy",
+    "gemini-flash",
+    "gpt-mini",
+    "claude-mid",
+  ],
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9944 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-heavy (anthropic), gemini-flash (google), gpt-mini (openai), claude-mid (anthropic)",
+  "selected": "gpt-big",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 10`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9798 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 11`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9798 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode off (snapshot taken on main) 12`] = `
+{
+  "fallbacks": [
+    "claude-mid",
+    "gemini-flash",
+    "gpt-mini",
+    "claude-heavy",
+  ],
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9498 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-mid (anthropic), gemini-flash (google), gpt-mini (openai), claude-heavy (anthropic)",
+  "selected": "gpt-big",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 1`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9728 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic) Quality shadow: would pick gemini-flash (p=0.80 ≥ bar 0.75, $0.00010 vs $0.00010). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 2`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9728 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic) Quality shadow: would pick gemini-flash (p=0.80 ≥ bar 0.75, $0.00010 vs $0.00010). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 3`] = `
+{
+  "fallbacks": [
+    "claude-heavy",
+    "gemini-flash",
+    "gpt-mini",
+    "claude-mid",
+  ],
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9745 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-heavy (anthropic), gemini-flash (google), gpt-mini (openai), claude-mid (anthropic) Quality shadow: would pick gpt-big (p=0.75 ≥ bar 0.75, $0.00267 vs $0.00267). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gpt-big",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 4`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9811 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic) Quality shadow: would pick gemini-flash (p=0.80 ≥ bar 0.65, $0.00010 vs $0.00010). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 5`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9811 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic) Quality shadow: would pick gemini-flash (p=0.80 ≥ bar 0.65, $0.00010 vs $0.00010). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 6`] = `
+{
+  "fallbacks": [
+    "claude-mid",
+    "gemini-flash",
+    "gpt-mini",
+    "claude-heavy",
+  ],
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9786 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-mid (anthropic), gemini-flash (google), gpt-mini (openai), claude-heavy (anthropic) Quality shadow: would pick gpt-big (p=0.75 ≥ bar 0.65, $0.00267 vs $0.00267). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gpt-big",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 7`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9233 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic) Quality shadow: would pick gpt-big (p=0.93 ≥ bar 0.85, $0.00258 vs $0.00010). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 8`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9233 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic) Quality shadow: would pick gpt-big (p=0.93 ≥ bar 0.85, $0.00262 vs $0.00010). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 9`] = `
+{
+  "fallbacks": [
+    "claude-heavy",
+    "gemini-flash",
+    "gpt-mini",
+    "claude-mid",
+  ],
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9944 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-heavy (anthropic), gemini-flash (google), gpt-mini (openai), claude-mid (anthropic) Quality shadow: would pick gpt-big (p=0.75 < bar 0.85, $0.00267 vs $0.00267). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gpt-big",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 10`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9798 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic) Quality shadow: would pick gemini-flash (p=0.80 ≥ bar 0.70, $0.00010 vs $0.00010). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 11`] = `
+{
+  "fallbacks": [
+    "gpt-mini",
+    "claude-mid",
+    "gpt-big",
+    "claude-heavy",
+  ],
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9798 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic) Quality shadow: would pick gemini-flash (p=0.80 ≥ bar 0.70, $0.00010 vs $0.00010). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gemini-flash",
+}
+`;
+
+exports[`bandit mode off > routes exactly as before with quality mode shadow (snapshot taken on main) 12`] = `
+{
+  "fallbacks": [
+    "claude-mid",
+    "gemini-flash",
+    "gpt-mini",
+    "claude-heavy",
+  ],
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9498 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-mid (anthropic), gemini-flash (google), gpt-mini (openai), claude-heavy (anthropic) Quality shadow: would pick gpt-big (p=0.75 ≥ bar 0.70, $0.00267 vs $0.00267). No eval priors or live outcomes yet; predictions use the tier prior only.",
+  "selected": "gpt-big",
+}
+`;

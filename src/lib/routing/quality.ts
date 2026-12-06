@@ -38,6 +38,11 @@ export interface QualityTable {
   priors: Map<string, QualityPriorEntry>;
   /** Keyed `${modelId}|${taskType}` (successful outcomes only). */
   live: Map<string, QualityLiveEntry>;
+  /**
+   * Keyed `${modelId}|${taskType}|${band}` (successful outcomes, band from
+   * RequestOutcome.complexity). Preferred over `live` at ≥ BAND_MIN_SAMPLES.
+   */
+  liveBand: Map<string, QualityLiveEntry>;
   /** Set when loading failed: the router then behaves as mode "off". */
   unavailable?: boolean;
 }
@@ -56,6 +61,9 @@ export const TIER_PRIOR_WEIGHT = 5;
 
 /** Live samples beyond this are ignored so old data cannot dominate. */
 export const LIVE_SAMPLE_CAP = 200;
+
+/** Band-level live evidence is used once it has at least this many samples. */
+export const BAND_MIN_SAMPLES = 10;
 
 /** Tier prior: probability of a good-enough answer per tier × band. */
 export const TIER_PRIORS: Record<string, Record<DifficultyBand, number>> = {
@@ -84,7 +92,7 @@ const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
 
 /** Empty table (no priors, no live data). */
 export function emptyQualityTable(): QualityTable {
-  return { priors: new Map(), live: new Map() };
+  return { priors: new Map(), live: new Map(), liveBand: new Map() };
 }
 
 export const priorKey = (modelId: string, taskType: string, band: DifficultyBand) =>
@@ -146,16 +154,40 @@ export function predictQuality(
     sources.push(`eval:${evalEntry.samples}`);
   }
 
-  const liveEntry = table.live.get(liveKey(candidate.modelId, taskType));
-  if (liveEntry && liveEntry.samples > 0 && Number.isFinite(liveEntry.meanQuality)) {
-    const n = Math.min(liveEntry.samples, LIVE_SAMPLE_CAP);
-    num += liveEntry.meanQuality * n;
-    den += n;
-    samples += n;
-    sources.push(`live:${n}`);
+  const live = liveEvidence(candidate.modelId, taskType, band, table);
+  if (live) {
+    num += live.meanQuality * live.n;
+    den += live.n;
+    samples += live.n;
+    sources.push(live.source);
   }
 
   return { p: round4(num / den), samples, sources };
+}
+
+/**
+ * Live evidence for a model in a context: the band-level entry when it has
+ * at least BAND_MIN_SAMPLES samples, else the task-level entry. Samples are
+ * capped at LIVE_SAMPLE_CAP. Undefined when there is none.
+ */
+export function liveEvidence(
+  modelId: string,
+  taskType: string,
+  band: DifficultyBand,
+  table: QualityTable,
+): { meanQuality: number; n: number; source: string } | undefined {
+  const usable = (e?: QualityLiveEntry) => e && e.samples > 0 && Number.isFinite(e.meanQuality);
+  const bandEntry = table.liveBand?.get(priorKey(modelId, taskType, band));
+  if (usable(bandEntry) && bandEntry!.samples >= BAND_MIN_SAMPLES) {
+    const n = Math.min(bandEntry!.samples, LIVE_SAMPLE_CAP);
+    return { meanQuality: bandEntry!.meanQuality, n, source: `live-band:${n}` };
+  }
+  const taskEntry = table.live.get(liveKey(modelId, taskType));
+  if (usable(taskEntry)) {
+    const n = Math.min(taskEntry!.samples, LIVE_SAMPLE_CAP);
+    return { meanQuality: taskEntry!.meanQuality, n, source: `live:${n}` };
+  }
+  return undefined;
 }
 
 /**

@@ -205,7 +205,12 @@ function buildCandidateData(decision: RoutingDecision): InputJsonValue {
   }));
 
   // Step 4: quality predictor details (additive; absent when mode is off).
-  return decision.quality
-    ? ({ scored, rejected, quality: decision.quality } as unknown as InputJsonValue)
-    : { scored, rejected };
+  // Step 5: bandit details (additive; absent when mode is off).
+  if (!decision.quality && !decision.bandit) return { scored, rejected };
+  return {
+    scored,
+    rejected,
+    ...(decision.quality ? { quality: decision.quality } : {}),
+    ...(decision.bandit ? { bandit: decision.bandit } : {}),
+  } as unknown as InputJsonValue;
 }
