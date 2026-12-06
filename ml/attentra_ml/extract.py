@@ -37,7 +37,8 @@ LIVE_SQL = """
 SELECT o."createdAt" AS created_at, o."executedModelId" AS model_id, o."taskType" AS task_type,
        o."complexity"::text AS complexity, o.rating, o.errored, o.regenerated,
        o."contentFiltered" AS content_filtered, o.truncated,
-       m."providerId" AS provider, m.tier::text AS tier
+       m."providerId" AS provider, m.tier::text AS tier,
+       (o."requestId" LIKE 'syn\\_%%') AS synthetic
 FROM "RequestOutcome" o
 JOIN "Model" m ON m.id = o."executedModelId"
 WHERE o.errored = false
@@ -184,6 +185,25 @@ def fetch(conn, days: int = 90) -> tuple[list[dict], list[dict], dict[str, dict]
     return live, priors, models
 
 
+SYNTHETIC_MODES = ("include", "exclude", "only")
+
+
+def filter_synthetic(rows: Iterable[Mapping], mode: str = "include") -> tuple[list[Mapping], dict]:
+    """Keep live rows per mode; synthetic rows have request ids "syn_..." (step 9).
+
+    Returns the kept rows and the real/synthetic split of all rows.
+    """
+    if mode not in SYNTHETIC_MODES:
+        raise ValueError(f"synthetic mode must be one of {SYNTHETIC_MODES}")
+    rows = list(rows)
+    synth = [r for r in rows if r.get("synthetic")]
+    split = {"real": len(rows) - len(synth), "synthetic": len(synth), "mode": mode}
+    if mode == "include":
+        return rows, split
+    keep_synth = mode == "only"
+    return [r for r in rows if bool(r.get("synthetic")) == keep_synth], split
+
+
 def counts(df: pd.DataFrame) -> dict:
     return {
         "rows": int(len(df)),
@@ -191,4 +211,5 @@ def counts(df: pd.DataFrame) -> dict:
         "weightBySource": {k: round(float(v), 1) for k, v in df.groupby("source")["weight"].sum().items()} if len(df) else {},
         "models": int(df["model_id"].nunique()) if len(df) else 0,
         "priorsSkipped": int(df.attrs.get("priorsSkipped", 0)),
+        "liveSplit": df.attrs.get("liveSplit", {}),
     }

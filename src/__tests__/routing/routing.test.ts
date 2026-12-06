@@ -1,3 +1,5 @@
+import { expectedOutputTokens } from "@/lib/routing/output-estimates";
+import { difficultyBand } from "@/lib/routing/quality";
 /**
  * Attentra — Routing Engine Foundation Tests
  *
@@ -382,7 +384,10 @@ describe("Request Analysis (Integrated)", () => {
     const result = analyzeRequest([
       { role: "user", content: "a".repeat(100) },
     ]);
-    expect(result.tokenEstimate.outputTokens).toBe(256);
+    // Per task × difficulty table (output-token-estimates.json).
+    expect(result.tokenEstimate.outputTokens).toBe(
+      expectedOutputTokens(result.taskType, difficultyBand(result))
+    );
   });
 
   it("handles empty request gracefully", () => {

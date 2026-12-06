@@ -17,6 +17,7 @@
  * - Default to GENERAL when no strong signal is detected
  */
 
+import { difficultyBand } from "./quality";
 import type { RoutingTaskType, TokenEstimate } from "./types";
 import { classifyComplexity } from "./complexity";
 import type { ComplexityResult } from "./types";
@@ -227,8 +228,13 @@ export function analyzeRequest(
     difficultyHint
   );
 
-  // 3. Token estimation: characters / 4 approximation
-  const tokenEstimate = estimateTokens(totalCharacters, maxTokens);
+  // 3. Token estimation: input characters / 4; output from the per task ×
+  //    difficulty table, capped by the caller's maxTokens. Complexity above
+  //    uses the caller's maxTokens only, never this estimate.
+  const tokenEstimate = estimateTokens(totalCharacters, maxTokens, {
+    taskType,
+    band: difficultyBand({ complexity }),
+  });
 
   return {
     taskType,

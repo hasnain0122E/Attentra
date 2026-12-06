@@ -294,3 +294,48 @@ how many picks change, the top switches, cost per request, tier shares, how
 many predictions came from artifact cells, and guardrail warnings (a task
 moving > 50% of picks to a light-tier model; Google losing or taking all of
 a task's share).
+
+## Output estimates, synthetic traffic and the bandit guard (step 9)
+
+**Output-token estimates.** Cost scoring uses the median output tokens of
+successful eval answers per task × difficulty
+(`src/lib/routing/output-token-estimates.json`), capped by the caller's
+`max_tokens`. Regenerate with `npm run estimates:output` (free; reads
+`reports/evals/*/results.jsonl` and skips runs with no successful answer).
+Complexity scoring still sees only the caller's `max_tokens`. The context
+window check uses input + the caller's full `max_tokens` when one is given.
+`scripts/routing-picks.ts <out.json>` writes the picks on the eval prompts,
+for comparing two versions of the router.
+
+**Synthetic traffic.** `npm run traffic:synthetic -- --mode replay|live
+--rounds N --seed 42 [--limit] [--budget] [--dry-run]` sends eval prompts
+through the real router → orchestrator → outcome path, with the bandit in
+"on" mode for the run only.
+- Replay (free) answers with the eval result for (prompt, model) and turns
+  the judge score into feedback: ≥ 4 is a thumbs up, ≤ 2 a thumbs down.
+- Live (paid) calls LIGHT/MID models, and the eval judge grades the answers.
+
+It stops if the quality table fails to load, because a request routed
+without the bandit tests nothing.
+
+Synthetic rows are marked with no schema change:
+- request ids start with `syn_`, and every table carries `requestId`;
+- Requests belong to the member-less Business `synthetic-traffic`.
+
+Filters:
+- `bandit:report --synthetic include|exclude|only` (default include);
+- `artifact:compare --synthetic …` (default exclude);
+- `python -m attentra_ml.cli … --synthetic …` (default include);
+- for the router's live evidence, `ROUTING_LIVE_SYNTHETIC=include|exclude|only`
+  (default include: SQL unchanged).
+
+Every report prints the real/synthetic split. To delete synthetic rows,
+delete the Requests whose id starts with `syn\_` together with their
+dependent rows.
+
+**Drift guard.** With `ROUTING_BANDIT_MODE=on`, the router replays the
+outcomes of requests where the bandit overrode the quality pick. These are
+non-errored outcomes, real traffic only. If the mean of the last 50 (with at
+least 10) falls below bar − 0.10, the quality pick is used for 24 hours,
+after which a fresh window starts. The guard state is recorded in the
+decision's `bandit.guard`. Set `ROUTING_BANDIT_GUARD=off` to disable it.

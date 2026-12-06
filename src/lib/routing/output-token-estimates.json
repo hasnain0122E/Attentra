@@ -1,0 +1,106 @@
+{
+  "generatedFrom": [
+    "2026-12-06T08-34-43-878Z",
+    "2026-12-06T09-48-26-801Z",
+    "2026-12-06T12-39-52-472Z"
+  ],
+  "default": 393,
+  "cells": {
+    "ANALYSIS|easy": {
+      "tokens": 100,
+      "samples": 18
+    },
+    "ANALYSIS|hard": {
+      "tokens": 1018,
+      "samples": 18
+    },
+    "ANALYSIS|medium": {
+      "tokens": 457,
+      "samples": 6
+    },
+    "CODING|easy": {
+      "tokens": 657,
+      "samples": 18
+    },
+    "CODING|hard": {
+      "tokens": 2048,
+      "samples": 12
+    },
+    "CODING|medium": {
+      "tokens": 727,
+      "samples": 6
+    },
+    "EXTRACTION|easy": {
+      "tokens": 15,
+      "samples": 18
+    },
+    "EXTRACTION|hard": {
+      "tokens": 722,
+      "samples": 18
+    },
+    "EXTRACTION|medium": {
+      "tokens": 63,
+      "samples": 6
+    },
+    "GENERAL|easy": {
+      "tokens": 132,
+      "samples": 18
+    },
+    "GENERAL|hard": {
+      "tokens": 2375,
+      "samples": 14
+    },
+    "GENERAL|medium": {
+      "tokens": 1337,
+      "samples": 6
+    },
+    "REASONING|easy": {
+      "tokens": 264,
+      "samples": 18
+    },
+    "REASONING|hard": {
+      "tokens": 604,
+      "samples": 18
+    },
+    "REASONING|medium": {
+      "tokens": 191,
+      "samples": 6
+    },
+    "SUMMARIZATION|easy": {
+      "tokens": 84,
+      "samples": 18
+    },
+    "SUMMARIZATION|hard": {
+      "tokens": 801,
+      "samples": 18
+    },
+    "SUMMARIZATION|medium": {
+      "tokens": 418,
+      "samples": 6
+    },
+    "TRANSLATION|easy": {
+      "tokens": 128,
+      "samples": 18
+    },
+    "TRANSLATION|hard": {
+      "tokens": 593,
+      "samples": 18
+    },
+    "TRANSLATION|medium": {
+      "tokens": 331,
+      "samples": 6
+    },
+    "WRITING|easy": {
+      "tokens": 222,
+      "samples": 18
+    },
+    "WRITING|hard": {
+      "tokens": 970,
+      "samples": 14
+    },
+    "WRITING|medium": {
+      "tokens": 721,
+      "samples": 6
+    }
+  }
+}

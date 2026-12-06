@@ -8,7 +8,7 @@ exports[`mode off > routes exactly as before (snapshot taken on main) 1`] = `
     "gpt-big",
     "claude-heavy",
   ],
-  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9728 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000053 | Score: 0.9728 | Complexity: LOW (0.95) | ~138 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
   "selected": "gemini-flash",
 }
 `;
@@ -21,7 +21,7 @@ exports[`mode off > routes exactly as before (snapshot taken on main) 2`] = `
     "gpt-big",
     "claude-heavy",
   ],
-  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9728 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000265 | Score: 0.9728 | Complexity: LOW (0.80) | ~679 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
   "selected": "gemini-flash",
 }
 `;
@@ -34,7 +34,7 @@ exports[`mode off > routes exactly as before (snapshot taken on main) 3`] = `
     "gpt-mini",
     "claude-mid",
   ],
-  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9745 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-heavy (anthropic), gemini-flash (google), gpt-mini (openai), claude-mid (anthropic)",
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.006152 | Score: 0.9745 | Complexity: HIGH (0.85) | ~649 tokens | Fallbacks: claude-heavy (anthropic), gemini-flash (google), gpt-mini (openai), claude-mid (anthropic)",
   "selected": "gpt-big",
 }
 `;
@@ -47,7 +47,7 @@ exports[`mode off > routes exactly as before (snapshot taken on main) 4`] = `
     "gpt-big",
     "claude-heavy",
   ],
-  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9811 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000053 | Score: 0.9811 | Complexity: LOW (0.95) | ~138 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
   "selected": "gemini-flash",
 }
 `;
@@ -60,7 +60,7 @@ exports[`mode off > routes exactly as before (snapshot taken on main) 5`] = `
     "gpt-big",
     "claude-heavy",
   ],
-  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9811 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000265 | Score: 0.9811 | Complexity: LOW (0.80) | ~679 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
   "selected": "gemini-flash",
 }
 `;
@@ -73,7 +73,7 @@ exports[`mode off > routes exactly as before (snapshot taken on main) 6`] = `
     "gpt-mini",
     "claude-heavy",
   ],
-  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9786 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-mid (anthropic), gemini-flash (google), gpt-mini (openai), claude-heavy (anthropic)",
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.006152 | Score: 0.9786 | Complexity: HIGH (0.85) | ~649 tokens | Fallbacks: claude-mid (anthropic), gemini-flash (google), gpt-mini (openai), claude-heavy (anthropic)",
   "selected": "gpt-big",
 }
 `;
@@ -86,7 +86,7 @@ exports[`mode off > routes exactly as before (snapshot taken on main) 7`] = `
     "gpt-big",
     "claude-heavy",
   ],
-  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000103 | Score: 0.9233 | Complexity: LOW (0.95) | ~262 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports GENERAL, fits within 1,000,000 token context, projected cost $0.000053 | Score: 0.9233 | Complexity: LOW (0.95) | ~138 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
   "selected": "gemini-flash",
 }
 `;
@@ -99,7 +99,7 @@ exports[`mode off > routes exactly as before (snapshot taken on main) 8`] = `
     "gpt-big",
     "claude-heavy",
   ],
-  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000105 | Score: 0.9233 | Complexity: LOW (0.80) | ~278 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
+  "reason": "Selected gemini-flash (google/gemini-flash) | because it supports CODING, fits within 1,000,000 token context, projected cost $0.000265 | Score: 0.9233 | Complexity: LOW (0.80) | ~679 tokens | Fallbacks: gpt-mini (openai), claude-mid (anthropic), gpt-big (openai), claude-heavy (anthropic)",
   "selected": "gemini-flash",
 }
 `;
@@ -112,7 +112,7 @@ exports[`mode off > routes exactly as before (snapshot taken on main) 9`] = `
     "gpt-mini",
     "claude-mid",
   ],
-  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.002673 | Score: 0.9944 | Complexity: HIGH (0.85) | ~301 tokens | Fallbacks: claude-heavy (anthropic), gemini-flash (google), gpt-mini (openai), claude-mid (anthropic)",
+  "reason": "Selected gpt-big (openai/gpt-big) | because it supports REASONING, fits within 1,000,000 token context, projected cost $0.006152 | Score: 0.9944 | Complexity: HIGH (0.85) | ~649 tokens | Fallbacks: claude-heavy (anthropic), gemini-flash (google), gpt-mini (openai), claude-mid (anthropic)",
   "selected": "gpt-big",
 }
 `;

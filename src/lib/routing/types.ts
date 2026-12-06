@@ -371,6 +371,18 @@ export interface RoutingBanditInfo {
   /** No arm cleared the safety floor; the Phase 4 pick was used. */
   floorFallback: boolean;
   arms: Array<{ modelId: string; a: number; b: number; mean: number; sample: number; utility: number }>;
+  /**
+   * Drift guard (step 9, mode "on" only). When tripped the bandit does not
+   * override: the quality predictor's pick is selected until resumeAt.
+   */
+  guard?: {
+    tripped: boolean;
+    rollingMean: number | null;
+    floor: number | null;
+    samples: number;
+    resumeAt?: string;
+    lastTripAt?: string;
+  };
 }
 
 /** Quality predictor output attached to a routing decision (step 4). */

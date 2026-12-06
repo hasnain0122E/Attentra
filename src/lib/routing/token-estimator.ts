@@ -17,6 +17,7 @@
  * Future phases may add provider-specific tokenizers for precision.
  */
 
+import { expectedOutputTokens } from "./output-estimates";
 import type { TokenEstimate } from "./types";
 
 /**
@@ -26,8 +27,8 @@ import type { TokenEstimate } from "./types";
 const CHARS_PER_TOKEN = 4;
 
 /**
- * Default estimated output tokens when maxTokens is not specified.
- * Conservative estimate suitable for typical chat responses.
+ * Default estimated output tokens when maxTokens is not specified and no
+ * task/difficulty context is given (callers outside the analyzer).
  */
 const DEFAULT_OUTPUT_TOKENS = 256;
 
@@ -35,18 +36,24 @@ const DEFAULT_OUTPUT_TOKENS = 256;
  * Estimate token counts for a routing request.
  *
  * Input tokens are estimated from total character count / 4.
- * Output tokens use the provided maxTokens, or a default estimate.
+ * Output tokens: with a task/difficulty context, the median answer size for
+ * that context (output-token-estimates.json), capped by the caller's
+ * maxTokens; without one, maxTokens or a flat default (unchanged).
  *
  * @param totalCharacters  Total character count across all message content
  * @param maxTokens        Maximum output tokens requested (optional)
+ * @param context          Task type and difficulty band (optional)
  * @returns                Token estimate with input, output, and total
  */
 export function estimateTokens(
   totalCharacters: number,
-  maxTokens?: number
+  maxTokens?: number,
+  context?: { taskType: string; band: string }
 ): TokenEstimate {
   const inputTokens = Math.max(1, Math.ceil(totalCharacters / CHARS_PER_TOKEN));
-  const outputTokens = maxTokens ?? DEFAULT_OUTPUT_TOKENS;
+  const outputTokens = context
+    ? expectedOutputTokens(context.taskType, context.band, maxTokens)
+    : maxTokens ?? DEFAULT_OUTPUT_TOKENS;
   const totalTokens = inputTokens + outputTokens;
 
   return { inputTokens, outputTokens, totalTokens };
