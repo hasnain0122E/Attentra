@@ -95,3 +95,25 @@ describe("parseRating", () => {
     }
   });
 });
+
+describe("empty answers (step 8)", () => {
+  const ok = { success: true };
+  it("an empty final answer is errored, never accepted or truncated", () => {
+    for (const finishReason of ["length", "stop", "max_tokens"]) {
+      const s = deriveImplicitSignals({ success: true, content: "  ", finishReason, executionAttempts: [ok] });
+      expect(s).toMatchObject({ errored: true, truncated: false, contentFiltered: false });
+      expect(computeOutcomeQuality({ ...s, regenerated: false })).toBe(0);
+    }
+  });
+
+  it("a non-empty answer cut at the limit stays truncated (0.4)", () => {
+    const s = deriveImplicitSignals({ success: true, content: "partial", finishReason: "length", executionAttempts: [ok] });
+    expect(s).toMatchObject({ errored: false, truncated: true });
+    expect(computeOutcomeQuality({ ...s, regenerated: false })).toBe(0.4);
+  });
+
+  it("an orchestrator EMPTY_RESPONSE failure is errored", () => {
+    const s = deriveImplicitSignals({ success: false, executionAttempts: [{ success: false }, { success: false }] });
+    expect(s.errored).toBe(true);
+  });
+});

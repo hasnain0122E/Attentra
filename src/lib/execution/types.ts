@@ -94,6 +94,13 @@ export interface ExecutionConfig {
 export interface SamplingParams {
   /** Sampling temperature (0.0–2.0) */
   temperature?: number;
+  /**
+   * Output token limit sent to the provider. When this key is present it
+   * replaces the plan's estimatedOutputTokens (a routing cost estimate,
+   * 256 when the caller gave no limit); null/undefined → the adapter's
+   * default limit.
+   */
+  maxTokens?: number | null;
 }
 
 /** Default execution timeout: 30 seconds */

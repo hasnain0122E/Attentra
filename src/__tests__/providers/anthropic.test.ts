@@ -148,10 +148,10 @@ describe("Anthropic Execution Adapter", () => {
 
     // Anthropic requires the system prompt as a top-level parameter and
     // only user/assistant roles inside messages. max_tokens is required —
-    // when the request has no budget the provider default (1024) is used.
+    // when the request has no budget the provider default (4096) is used.
     expect(mockCreate).toHaveBeenCalledWith({
       model: "claude-3-5-haiku-20241022",
-      max_tokens: 1024,
+      max_tokens: 4096,
       system: "You are terse.",
       messages: [
         { role: "user", content: "Hi" },

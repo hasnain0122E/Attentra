@@ -113,11 +113,12 @@ afterEach(() => {
 });
 
 describe("temperature reaches the provider", () => {
-  it("OpenAI chat model receives the client temperature and plan max tokens", async () => {
+  it("OpenAI chat model receives the client temperature and the caller's max tokens", async () => {
     mockOpenAICreate.mockResolvedValue(openAIResponse("stop"));
 
     await orchestrator().execute(plan("openai", "gpt-4o-mini"), MESSAGES, {
       temperature: 0.3,
+      maxOutputTokens: 64,
     });
 
     expect(mockOpenAICreate).toHaveBeenCalledWith(
@@ -130,11 +131,23 @@ describe("temperature reaches the provider", () => {
 
     await orchestrator().execute(plan("openai", "gpt-5-mini"), MESSAGES, {
       temperature: 0.3,
+      maxOutputTokens: 64,
     });
 
     const args = mockOpenAICreate.mock.calls[0][0];
     expect(args).not.toHaveProperty("temperature");
     expect(args.max_completion_tokens).toBe(64);
+  });
+
+  it("without a caller limit the routing estimate is not sent: OpenAI gets no limit, Anthropic 4096", async () => {
+    mockOpenAICreate.mockResolvedValue(openAIResponse("stop"));
+    mockAnthropicCreate.mockResolvedValue(anthropicResponse("end_turn"));
+
+    await orchestrator().execute(plan("openai", "gpt-5-mini"), MESSAGES);
+    await orchestrator().execute(plan("anthropic", "claude-haiku-4-5"), MESSAGES);
+
+    expect(mockOpenAICreate.mock.calls[0][0].max_completion_tokens).toBeUndefined();
+    expect(mockAnthropicCreate.mock.calls[0][0].max_tokens).toBe(4096);
   });
 
   it("Anthropic temperature is clamped to its 0–1 range", async () => {

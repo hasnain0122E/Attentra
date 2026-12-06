@@ -202,7 +202,10 @@ function buildExecutionRequest(
     providerId: plan.primary.providerId,
     modelIdentifier: plan.primary.modelIdentifier,
     messages,
-    maxTokens: plan.estimatedOutputTokens || undefined,
+    maxTokens:
+      params && "maxTokens" in params
+        ? params.maxTokens ?? undefined
+        : plan.estimatedOutputTokens || undefined,
     temperature: params?.temperature,
     estimatedInputTokens: plan.estimatedInputTokens,
     estimatedOutputTokens: plan.estimatedOutputTokens,

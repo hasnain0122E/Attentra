@@ -20,6 +20,9 @@
  *   MISSING_API_KEY       — Provider API key not configured (not retryable)
  *   INVALID_CONFIGURATION — Invalid execution configuration (not retryable)
  *   INVALID_RESPONSE      — Malformed provider response (not retryable)
+ *   EMPTY_RESPONSE        — Provider reported success but returned no content,
+ *                           e.g. a reasoning model spent its whole output
+ *                           budget (retryable: the next target may answer)
  *   INVALID_EXECUTION_PLAN — Malformed execution plan (not retryable)
  *   UNKNOWN               — Unclassified error (not retryable)
  *
@@ -49,6 +52,7 @@ export type ExecutionErrorCode =
   | "MISSING_API_KEY"
   | "INVALID_CONFIGURATION"
   | "INVALID_RESPONSE"
+  | "EMPTY_RESPONSE"
   | "INVALID_EXECUTION_PLAN"
   | "UNKNOWN";
 
@@ -73,6 +77,7 @@ const RETRYABLE_MAP: Record<ExecutionErrorCode, boolean> = {
   MISSING_API_KEY: false,
   INVALID_CONFIGURATION: false,
   INVALID_RESPONSE: false,
+  EMPTY_RESPONSE: true,
   INVALID_EXECUTION_PLAN: false,
   UNKNOWN: false,
 };
@@ -297,6 +302,7 @@ export type AttemptFailureCategory =
   | "network"
   | "invalid_request"
   | "context_length"
+  | "empty_response"
   | "other";
 
 /**
@@ -334,6 +340,8 @@ export function classifyAttemptFailure(
       return "invalid_request";
     case "CONTEXT_LENGTH":
       return "context_length";
+    case "EMPTY_RESPONSE":
+      return "empty_response";
     default:
       return "other";
   }
