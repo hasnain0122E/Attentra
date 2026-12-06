@@ -13,6 +13,9 @@
  *   --dataset <path>     JSONL dataset (default evals/routing/prompts.jsonl)
  *   --models <ids>       Comma-separated model identifiers (default: all routable)
  *   --limit <n>          Only the first n items (smoke test)
+ *   --per-task <n>       First n items of each task type, alternating
+ *                        difficulty (easy, hard, medium, …); combines with
+ *                        --tasks and replaces --limit when both are given
  *   --tasks <list>       Only these task types (e.g. CODING,REASONING)
  *   --concurrency <n>    Parallel provider calls (default 4)
  *   --judge <id>         Primary judge model identifier
@@ -27,11 +30,16 @@
  *                        row (default 0.5). Its priors are recomputed from the
  *                        other (training) items of this run when graded
  *                        results exist, else read from ModelQualityPrior.
- *   --dry-run            Validate dataset and print the plan; call no provider
+ *   --with-fallback      Score routed policies as production serves them:
+ *                        the first successful model in [selected, ...fallbacks],
+ *                        paying for every attempt. Off by default.
+ *   --dry-run            Validate dataset, print the plan and an approximate
+ *                        cost range; call no provider
  *
  * Output: reports/evals/<runId>/results.jsonl and summary.md
  *
- * Requires DATABASE_URL and provider API keys in the environment.
+ * Requires DATABASE_URL and provider API keys in the environment. The npm
+ * script loads .env and .env.local (tsx --env-file-if-exists).
  * Spends real provider credits: run --dry-run and --limit first.
  */
 
@@ -45,12 +53,16 @@ import {
   buildJudgePrompt,
   buildQualityMatrix,
   datasetCoverage,
+  estimateEvalCost,
   evaluatePolicy,
+  evaluatePolicyWithFallback,
   judgesFor,
   oraclePick,
   parseEvalDataset,
   parseJudgeVerdict,
   renderEvalReport,
+  selectPerTask,
+  summarizeRunCosts,
   type EvalItem,
   type EvalResult,
 } from "../src/lib/evals";
@@ -63,7 +75,9 @@ import type { ModelCandidate } from "../src/lib/routing/types";
 // Reasoning models (gpt-5 family) spend part of the output budget on hidden
 // reasoning; 1024 left some answers empty.
 const DEFAULT_MAX_TOKENS = 4096;
-const JUDGE_MAX_TOKENS = 200;
+// Reasoning judges spend budget before writing the verdict; 200 left 27 of
+// 90 answers ungraded.
+const JUDGE_MAX_TOKENS = 1500;
 
 // ── CLI ────────────────────────────────────────────
 
@@ -150,8 +164,14 @@ async function main() {
   let items: EvalItem[] = parsed.items;
   const tasks = arg("tasks")?.split(",").map((t) => t.trim().toUpperCase());
   if (tasks) items = items.filter((i) => tasks.includes(i.task));
+  const perTask = Number(arg("per-task") ?? 0);
   const limit = Number(arg("limit") ?? 0);
-  if (limit > 0) items = items.slice(0, limit);
+  if (perTask > 0) {
+    items = selectPerTask(items, perTask);
+    if (limit > 0) console.log("--per-task given: ignoring --limit");
+  } else if (limit > 0) {
+    items = items.slice(0, limit);
+  }
 
   console.log(`Dataset: ${parsed.items.length} items (${items.length} selected)`);
   console.log("Coverage:", datasetCoverage(items));
@@ -182,7 +202,16 @@ async function main() {
   console.log(`Baseline: ${baseline?.modelIdentifier ?? "none"}`);
   console.log(`Answer calls: ${items.length * models.length}`);
 
-  if (flag("dry-run")) return;
+  if (flag("dry-run")) {
+    const est = estimateEvalCost(items, models, DEFAULT_MAX_TOKENS, judge, crossJudge);
+    const u = (n: number) => `$${n.toFixed(4)}`;
+    console.log(
+      `Estimated cost (approximate; output 25–100% of max_tokens, judges ≈1.5× an answer):\n` +
+        `  answers ${u(est.answers.low)}–${u(est.answers.high)} · judges ${u(est.judges.low)}–${u(est.judges.high)} · ` +
+        `total ${u(est.total.low)}–${u(est.total.high)}`,
+    );
+    return;
+  }
   if (!noJudge && !judge) throw new Error("No judge model available; pass --judge or --no-judge");
 
   const runId = arg("resume")
@@ -217,11 +246,15 @@ async function main() {
   }
 
   const warnedJudges = new Set<string>();
+  const warnedUnparsed = new Set<string>();
 
   async function grade(item: EvalItem, r: EvalResult): Promise<void> {
     if (!judge || !r.success || !r.answer) return;
     const scores: Record<string, number> = {};
     const reasons: string[] = [];
+    let judgeIn = 0;
+    let judgeOut = 0;
+    let judgeCost = 0;
     for (const j of judgesFor(r.providerId, judge, crossJudge)) {
       const res = await call(
         j,
@@ -235,11 +268,28 @@ async function main() {
         warnedJudges.add(j.modelIdentifier);
         console.warn(`Judge ${j.modelIdentifier} failed: ${res.error?.code ?? "unknown"} ${res.error?.message ?? ""}`);
       }
+      if (res.usage) {
+        judgeIn += res.usage.inputTokens;
+        judgeOut += res.usage.outputTokens;
+        judgeCost += (res.usage.inputTokens / 1000) * j.inputPricePer1k + (res.usage.outputTokens / 1000) * j.outputPricePer1k;
+      }
       const verdict = res.success ? parseJudgeVerdict(res.content) : null;
+      if (res.success && !verdict && !warnedUnparsed.has(j.modelIdentifier)) {
+        warnedUnparsed.add(j.modelIdentifier);
+        console.warn(
+          `Judge ${j.modelIdentifier} gave an ${res.content?.trim() ? "unparseable" : "empty"} verdict ` +
+            `(finish reason: ${res.finishReason ?? "unknown"}, output tokens: ${res.usage?.outputTokens ?? "?"})`,
+        );
+      }
       if (verdict) {
         scores[j.modelIdentifier] = verdict.score;
         reasons.push(verdict.reason);
       }
+    }
+    if (judgeIn || judgeOut) {
+      r.judgeInputTokens = (r.judgeInputTokens ?? 0) + judgeIn;
+      r.judgeOutputTokens = (r.judgeOutputTokens ?? 0) + judgeOut;
+      r.judgeCostUsd = Math.round(((r.judgeCostUsd ?? 0) + judgeCost) * 1e8) / 1e8;
     }
     const values = Object.values(scores);
     if (values.length) {
@@ -309,15 +359,27 @@ async function main() {
 
   // ── Policies ──
   const itemsById = new Map(items.map((i) => [i.id, i]));
-  const routeItem = (itemId: string, policy: string, quality?: QualityTable) => {
+  const routeChain = (itemId: string, policy: string, quality?: QualityTable) => {
     const item = itemsById.get(itemId);
     if (!item) return undefined;
     const routed = route(
       { messages: [{ role: "user", content: item.prompt }], maxTokens: item.maxTokens ?? DEFAULT_MAX_TOKENS },
       { models, policy, quality },
     );
-    return routed.decision?.selected.candidate.modelId;
+    const d = routed.decision;
+    return d ? [d.selected, ...d.fallbacks].map((s) => s.candidate.modelId) : undefined;
   };
+  const routeItem = (itemId: string, policy: string, quality?: QualityTable) =>
+    routeChain(itemId, policy, quality)?.[0];
+
+  // Routed policies: with --with-fallback, scored like production (first
+  // successful model in the chain, every attempt paid); otherwise the pick.
+  const withFallback = flag("with-fallback");
+  const routedPolicy = (name: string, subset: EvalResult[], policy: string, quality?: QualityTable) =>
+    withFallback
+      ? evaluatePolicyWithFallback(name, subset, (itemId) => routeChain(itemId, policy, quality))
+      : evaluatePolicy(name, subset, (itemId) => routeItem(itemId, policy, quality));
+  if (withFallback) console.log("Routed policies scored with fallback (--with-fallback)");
 
   // Quality predictor row (step 4), evaluated on a held-out split so its
   // priors never come from the items it is scored on.
@@ -338,27 +400,20 @@ async function main() {
   const policies = [
     baseline && evaluatePolicy(`baseline (${baseline.modelIdentifier})`, results, () => baseline.modelId),
     ...["balanced", "cost_optimized", "quality_first"].map((policy) =>
-      evaluatePolicy(`attentra ${policy}`, results, (itemId) => {
-        const item = itemsById.get(itemId);
-        if (!item) return undefined;
-        const routed = route(
-          { messages: [{ role: "user", content: item.prompt }], maxTokens: item.maxTokens ?? DEFAULT_MAX_TOKENS },
-          { models, policy },
-        );
-        return routed.decision?.selected.candidate.modelId;
-      }),
+      routedPolicy(`attentra ${policy}`, results, policy),
     ),
     evaluatePolicy("oracle (cheapest passing)", results, (_id, byModel) => oraclePick(byModel)),
     // Same held-out items for a like-for-like comparison with the quality row.
-    evaluatePolicy("attentra balanced (holdout)", testResults, (itemId) => routeItem(itemId, "balanced")),
-    evaluatePolicy(`attentra quality (bar ${bar.toFixed(2)}, holdout)`, testResults, (itemId) =>
-      routeItem(itemId, "balanced", qualityTable),
-    ),
+    routedPolicy("attentra balanced (holdout)", testResults, "balanced"),
+    routedPolicy(`attentra quality (bar ${bar.toFixed(2)}, holdout)`, testResults, "balanced", qualityTable),
     evaluatePolicy("oracle (holdout)", testResults, (_id, byModel) => oraclePick(byModel)),
   ].filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   const matrix = buildQualityMatrix(results);
+  const costs = summarizeRunCosts(results);
+  console.log(`Answer cost: $${costs.answerCostUsd.toFixed(6)} · Judge cost: $${costs.judgeCostUsd.toFixed(6)}`);
   const report = renderEvalReport({
+    costs,
     runId,
     itemCount: items.length,
     models: models.map((m) => m.modelIdentifier),

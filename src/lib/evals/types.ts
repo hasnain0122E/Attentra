@@ -52,6 +52,10 @@ export interface EvalResult {
   /** Individual judge scores, keyed by judge model identifier. */
   judgeScores?: Record<string, number>;
   judgeReason?: string;
+  /** Judge tokens and cost for grading this answer (all judges summed). */
+  judgeInputTokens?: number;
+  judgeOutputTokens?: number;
+  judgeCostUsd?: number;
 }
 
 /** Score at or above which an answer counts as "good". */

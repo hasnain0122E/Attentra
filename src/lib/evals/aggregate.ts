@@ -72,6 +72,8 @@ export interface PolicyOutcome {
   passRate: number;
   /** Total cost divided by number of passing answers (north-star metric). */
   costPerGoodAnswer: number | null;
+  /** Share of items served by a fallback (only with --with-fallback). */
+  fallbackRate?: number;
 }
 
 /** Index results by item → model. */
@@ -132,4 +134,72 @@ export function oraclePick(byModel: Map<string, EvalResult>): string | undefined
     return passing.sort((a, b) => (a.costUsd ?? 0) - (b.costUsd ?? 0))[0].modelId;
   }
   return graded.sort((a, b) => b.score! - a.score!)[0]?.modelId;
+}
+
+/**
+ * Evaluate a routed policy the way production serves it: walk the
+ * decision's [selected, ...fallbacks] and score the first model whose
+ * answer succeeded. The cost of every attempted model counts, failed
+ * attempts included. Models with no result for the item are skipped (not
+ * attempted). If no attempt succeeded, the item scores 1. An item whose
+ * served answer is ungraded is skipped, as in evaluatePolicy.
+ */
+export function evaluatePolicyWithFallback(
+  name: string,
+  results: EvalResult[],
+  chain: (itemId: string, byModel: Map<string, EvalResult>) => string[] | undefined,
+): PolicyOutcome {
+  const byItem = indexResults(results);
+  let items = 0;
+  let cost = 0;
+  let scoreSum = 0;
+  let passes = 0;
+  let fallbacks = 0;
+
+  for (const [itemId, byModel] of byItem) {
+    const order = chain(itemId, byModel) ?? [];
+    let itemCost = 0;
+    let attempts = 0;
+    let served: EvalResult | undefined;
+    for (const modelId of order) {
+      const r = byModel.get(modelId);
+      if (!r) continue;
+      attempts++;
+      itemCost += r.costUsd ?? 0;
+      if (r.success) {
+        served = r;
+        break;
+      }
+    }
+    if (attempts === 0) continue;
+    if (served && served.score === undefined) continue;
+
+    const score = served ? served.score! : 1;
+    items++;
+    cost += itemCost;
+    scoreSum += score;
+    if (score >= PASS_SCORE) passes++;
+    if (served && attempts > 1) fallbacks++;
+  }
+
+  return {
+    name,
+    items,
+    totalCostUsd: round(cost, 6),
+    meanScore: items ? round(scoreSum / items, 3) : 0,
+    passRate: items ? round(passes / items, 3) : 0,
+    costPerGoodAnswer: passes ? round(cost / passes, 6) : null,
+    fallbackRate: items ? round(fallbacks / items, 3) : 0,
+  };
+}
+
+/** Total answer cost and total judge cost of a run. */
+export function summarizeRunCosts(results: EvalResult[]): { answerCostUsd: number; judgeCostUsd: number } {
+  let answer = 0;
+  let judge = 0;
+  for (const r of results) {
+    answer += r.costUsd ?? 0;
+    judge += r.judgeCostUsd ?? 0;
+  }
+  return { answerCostUsd: round(answer, 6), judgeCostUsd: round(judge, 6) };
 }

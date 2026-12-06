@@ -26,6 +26,7 @@ export function buildJudgePrompt(item: EvalItem, answer: string): string {
     `RUBRIC:\n${item.rubric}`,
     item.reference ? `REFERENCE:\n${item.reference}` : null,
     `ANSWER:\n<<<\n${answer}\n>>>`,
+    `Reply with the JSON verdict only: {"score": <1-5>, "reason": "<one sentence>"}. No other text.`,
   ]
     .filter(Boolean)
     .join("\n\n");

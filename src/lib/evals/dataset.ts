@@ -70,3 +70,44 @@ export function datasetCoverage(items: EvalItem[]): Record<string, number> {
   }
   return counts;
 }
+
+/** Difficulty order used when sampling a few prompts per task. */
+const PER_TASK_ORDER = ["easy", "hard", "medium"] as const;
+
+/**
+ * The first n items of each task type, alternating difficulty
+ * (easy, hard, medium, easy, …) where possible. Within a difficulty the
+ * dataset order is kept; when a difficulty runs out, the next one in the
+ * cycle is used. Task order follows first appearance in `items`.
+ */
+export function selectPerTask(items: EvalItem[], n: number): EvalItem[] {
+  if (!(n > 0)) return [];
+  const tasks: string[] = [];
+  const byTask = new Map<string, Map<string, EvalItem[]>>();
+  for (const item of items) {
+    if (!byTask.has(item.task)) {
+      tasks.push(item.task);
+      byTask.set(item.task, new Map());
+    }
+    const byDifficulty = byTask.get(item.task)!;
+    byDifficulty.set(item.difficulty, [...(byDifficulty.get(item.difficulty) ?? []), item]);
+  }
+
+  const out: EvalItem[] = [];
+  for (const task of tasks) {
+    const queues = byTask.get(task)!;
+    const picked: EvalItem[] = [];
+    let turn = 0;
+    while (picked.length < n) {
+      let found: EvalItem | undefined;
+      for (let k = 0; k < PER_TASK_ORDER.length && !found; k++) {
+        found = queues.get(PER_TASK_ORDER[(turn + k) % PER_TASK_ORDER.length])?.shift();
+      }
+      if (!found) break;
+      picked.push(found);
+      turn++;
+    }
+    out.push(...picked);
+  }
+  return out;
+}
