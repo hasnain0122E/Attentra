@@ -58,18 +58,24 @@ def test_eval_frame_pass_label_skips_failures():
     assert df["item_id"].iloc[0] == "run1:i1"
 
 
-def test_prior_frame_and_dedupe(tmp_path):
-    prior = [{"model_id": "g", "task_type": "CODING", "difficulty": "easy", "samples": 6, "pass_rate": 0.5, "eval_run_id": "run1"},
-             {"model_id": "o", "task_type": "CODING", "difficulty": "easy", "samples": 4, "pass_rate": 1.0, "eval_run_id": "run2"}]
+def test_prior_frame_and_dedupe(tmp_path, capsys):
+    prior = [{"model_id": "g", "task_type": "CODING", "difficulty": "easy", "samples": 6, "pass_rate": 0.5, "eval_run_id": "saved"},
+             {"model_id": "o", "task_type": "CODING", "difficulty": "easy", "samples": 4, "pass_rate": 1.0, "eval_run_id": "saved"}]
     pf = prior_frame(prior, MODELS)
     assert list(pf["weight"]) == [6.0, 4.0] and list(pf["label"]) == [0.5, 1.0]
+    # The file's run id differs from the prior's evalRunId (e.g. --save after a
+    # resume): de-dup is by (model, taskType, difficulty), not run id.
     run = tmp_path / "run1"
     run.mkdir()
     (run / "results.jsonl").write_text('{"itemId":"x","task":"CODING","difficulty":"easy","modelId":"g","success":true,"score":5}\n')
     df = build_frame([live_row(0, "a")], prior, MODELS, [run])
-    # run1 came from the file, so its prior row is skipped; run2's prior stays
-    assert counts(df)["bySource"] == {"eval": 2, "live": 1}
-    assert counts(df)["weightBySource"] == {"eval": 5.0, "live": 1.0}
+    c = counts(df)
+    assert c["bySource"] == {"eval": 2, "live": 1}
+    assert c["weightBySource"] == {"eval": 5.0, "live": 1.0}  # g's prior (6) skipped, o's prior (4) kept
+    assert c["priorsSkipped"] == 1
+    assert "Skipped 1 ModelQualityPrior row(s)" in capsys.readouterr().err
+    # No eval files (nightly CI): every prior row is used.
+    assert counts(build_frame([], prior, MODELS))["priorsSkipped"] == 0
 
 
 def test_libpq_url_drops_prisma_params():

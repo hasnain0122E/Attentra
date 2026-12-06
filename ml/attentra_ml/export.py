@@ -88,33 +88,82 @@ def validate_payload(payload: dict) -> None:
             raise ValueError(f"bad cell {key}")
 
 
-def write_artifact(conn, payload: dict, metrics: dict) -> int:
-    """Upsert RoutingArtifact 'quality-model' at version + 1 in one transaction.
+HISTORY_KEEP = 20
 
-    The previous version and trainedAt go into metrics.previous so the
-    payload can be restored (rollback) from the local report of that run.
+
+def history_name(version: int) -> str:
+    """History rows sit next to the live row; TypeScript only reads ARTIFACT_NAME."""
+    return f"{ARTIFACT_NAME}@v{version}"
+
+
+class SqlStore:
+    """RoutingArtifact access through a psycopg connection (one transaction per call site)."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def transaction(self):
+        return self.conn.transaction()
+
+    def get(self, name: str, lock: bool = False):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                'SELECT version, payload, metrics FROM "RoutingArtifact" WHERE name = %s' + (" FOR UPDATE" if lock else ""),
+                (name,),
+            )
+            row = cur.fetchone()
+        return None if row is None else {"version": row[0], "payload": row[1], "metrics": row[2]}
+
+    def upsert(self, name: str, version: int, payload: dict, metrics: dict) -> None:
+        with self.conn.cursor() as cur:
+            cur.execute(
+                'INSERT INTO "RoutingArtifact" (id, name, version, payload, metrics, "createdAt", "updatedAt") '
+                "VALUES (%s, %s, %s, %s::jsonb, %s::jsonb, now(), now()) "
+                'ON CONFLICT (name) DO UPDATE SET version = EXCLUDED.version, payload = EXCLUDED.payload, '
+                'metrics = EXCLUDED.metrics, "updatedAt" = now()',
+                (f"qm_{uuid.uuid4().hex}", name, version, json.dumps(payload), json.dumps(metrics)),
+            )
+
+    def prune_history(self, keep: int) -> int:
+        """Delete all but the newest `keep` history rows; returns how many went."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                'DELETE FROM "RoutingArtifact" WHERE name LIKE %s AND name NOT IN ('
+                '  SELECT name FROM "RoutingArtifact" WHERE name LIKE %s ORDER BY version DESC LIMIT %s)',
+                (f"{ARTIFACT_NAME}@v%", f"{ARTIFACT_NAME}@v%", keep),
+            )
+            return cur.rowcount or 0
+
+
+def write_artifact(store, payload: dict, metrics: dict) -> int:
+    """Publish a payload as the live row at version + 1, in one transaction.
+
+    Same transaction: a history row "quality-model@v<N>" with the same
+    payload and metrics (so any machine can roll back), and pruning to the
+    newest HISTORY_KEEP history rows. metrics.previous records the replaced
+    live version and its trainedAt. Accepts a connection or a store.
     """
     validate_payload(payload)
-    with conn.transaction():
-        with conn.cursor() as cur:
-            cur.execute('SELECT version, payload FROM "RoutingArtifact" WHERE name = %s FOR UPDATE', (ARTIFACT_NAME,))
-            row = cur.fetchone()
-            if row:
-                prev_version, prev_payload = row
-                prev = {"version": prev_version, "trainedAt": (prev_payload or {}).get("trainedAt")}
-                version = prev_version + 1
-                cur.execute(
-                    'UPDATE "RoutingArtifact" SET version = %s, payload = %s::jsonb, metrics = %s::jsonb, "updatedAt" = now() WHERE name = %s',
-                    (version, json.dumps(payload), json.dumps({**metrics, "previous": prev}), ARTIFACT_NAME),
-                )
-            else:
-                version = 1
-                cur.execute(
-                    'INSERT INTO "RoutingArtifact" (id, name, version, payload, metrics, "createdAt", "updatedAt") '
-                    "VALUES (%s, %s, 1, %s::jsonb, %s::jsonb, now(), now())",
-                    (f"qm_{uuid.uuid4().hex}", ARTIFACT_NAME, json.dumps(payload), json.dumps({**metrics, "previous": None})),
-                )
+    if not hasattr(store, "upsert"):
+        store = SqlStore(store)
+    with store.transaction():
+        live = store.get(ARTIFACT_NAME, lock=True)
+        if live:
+            prev = {"version": live["version"], "trainedAt": (live["payload"] or {}).get("trainedAt")}
+            version = live["version"] + 1
+        else:
+            prev, version = None, 1
+        full = {**metrics, "previous": prev}
+        store.upsert(ARTIFACT_NAME, version, payload, full)
+        store.upsert(history_name(version), version, payload, full)
+        store.prune_history(HISTORY_KEEP)
     return version
+
+
+def read_history(store, version: int):
+    if not hasattr(store, "upsert"):
+        store = SqlStore(store)
+    return store.get(history_name(version))
 
 
 def current_version(conn) -> int | None:

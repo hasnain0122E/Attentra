@@ -34,7 +34,7 @@ Every command takes `--dry-run` (no database writes), `--days N` (live
 window, default 90) and `--evals <results.jsonl or run folder ...>`.
 Reports go to `ml/reports/<timestamp>/`: `report.md`, `metrics.json`,
 `payload.json`, and `published.json` when a version was written (rollback
-reads these, so keep them; the nightly job uploads them as build artifacts).
+uses these only as a fallback; the nightly job uploads them as build artifacts).
 
 ## Files
 
@@ -58,7 +58,17 @@ reads these, so keep them; the nightly job uploads them as build artifacts).
   there are ≥ 200 training rows. Otherwise the report says why and the
   command exits 0.
 - **Versioned.** Each publish is `version + 1` in one transaction;
-  `metrics.previous` records the replaced version and `trainedAt`.
+  `metrics.previous` records the replaced version and `trainedAt`. The same
+  transaction writes a history row `quality-model@v<N>` and keeps the newest
+  20. `rollback --to <v>` reads that row from the database (falling back to
+  a local `published.json` only if it is gone), so versions published by the
+  nightly Action can be rolled back from any machine. Exit codes: rollback
+  0 on success or `--dry-run`, 1 on any refusal; publish 1 if the database
+  write fails; a failed gate is 0.
+- **No double counting.** With `--evals`, `ModelQualityPrior` rows for any
+  (model, taskType, difficulty) the files cover are skipped (the count is
+  logged and in the report). The nightly CI has no local eval files, so its
+  training rows come only from `ModelQualityPrior` plus live outcomes.
 
 ## Payload
 
