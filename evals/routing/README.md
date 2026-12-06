@@ -230,4 +230,20 @@ Rollout:
 3. Set `ROUTING_QUALITY_ARTIFACT=on` (with `ROUTING_QUALITY_MODE` or `ROUTING_BANDIT_MODE` at `shadow`/`on`; the artifact only feeds those).
 4. Watch `npm run bandit:report`; roll back or set the flag `off` if quality drops.
 
+Rollback works from any machine: every publish also writes a history row
+`quality-model@v<N>` (newest 20 kept) in the same transaction, and
+`rollback --to <v>` restores it from the database as a new version
+(`metrics.rolledBackFrom`). The router only ever reads the row named exactly
+`quality-model`.
+
+The nightly CI has no local eval files, so there the training rows come
+only from `ModelQualityPrior` and live outcomes. Locally, `--evals` files
+replace the `ModelQualityPrior` rows they cover (same model, task type and
+difficulty), so an eval saved with `--save` is not counted twice.
+
+Deploys: `vercel-build` runs `node scripts/vercel-build.mjs`. It runs
+`prisma migrate deploy` only when `VERCEL_ENV=production` (previews share
+the production database, so an unmerged PR's migration must not run), stops
+the deploy if the migration fails, and always runs `next build`.
+
 See `ml/README.md` for setup, the nightly GitHub Action and the secret.

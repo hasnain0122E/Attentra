@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import db
 from .extract import build_frame, counts, fetch
-from .export import ARTIFACT_NAME, build_payload, current_version, validate_payload, write_artifact
+from .export import ARTIFACT_NAME, build_payload, read_history, validate_payload, write_artifact
 from .train import MIN_BRIER_GAIN, MIN_TRAIN_ROWS, train_and_evaluate
 
 REPORTS = Path(__file__).resolve().parents[1] / "reports"
@@ -46,6 +46,8 @@ def render_report(c: dict, result, published: str, calibration: str, model_kind:
         "# Quality model training report",
         "",
         f"Rows: {c['rows']} · by source: {json.dumps(c['bySource'])} · weight by source: {json.dumps(c['weightBySource'])} · models: {c['models']}",
+        f"Eval files: {c.get('evalFiles', 0)}"
+        + (" (none: training rows are ModelQualityPrior + live outcomes only, as in the nightly CI)" if not c.get("evalFiles") else f" · ModelQualityPrior rows skipped as already covered: {c.get('priorsSkipped', 0)}"),
         f"Train rows: {len(result.train)} · held-out rows: {len(result.val)} · candidate: {model_kind or 'none'} · calibration: {calibration}",
         "",
         "| Model | Brier | Log loss | AUC (label ≥ 0.75) | Held-out rows |",
@@ -68,7 +70,7 @@ def cmd_extract(args) -> int:
 
 def cmd_train(args, publish: bool = False) -> int:
     df, models = _load(args)
-    c = counts(df)
+    c = {**counts(df), "evalFiles": len(args.evals or [])}
     print(f"Rows: {json.dumps(c)}")
     result = train_and_evaluate(df)
     out = _report_dir()
@@ -97,8 +99,13 @@ def cmd_train(args, publish: bool = False) -> int:
     elif args.dry_run:
         published = "no (--dry-run)"
     else:
-        with db.connect(read_only=False) as conn:
-            version = write_artifact(conn, payload, metrics)
+        try:
+            with db.connect(read_only=False) as conn:
+                version = write_artifact(conn, payload, metrics)
+        except Exception as e:
+            print(f"Publish failed: database write error: {e}", file=sys.stderr)
+            (out / "report.md").write_text(render_report(c, result, f"no (database write failed: {e})", calibration, result.model.kind), encoding="utf8")
+            return 1
         (out / "published.json").write_text(json.dumps({"name": ARTIFACT_NAME, "version": version, "payload": payload, "metrics": metrics}, indent=2), encoding="utf8")
         published = f"yes, {ARTIFACT_NAME} v{version}"
 
@@ -117,21 +124,50 @@ def find_published(version: int, reports: Path = REPORTS) -> dict | None:
     return None
 
 
-def cmd_rollback(args) -> int:
-    found = find_published(args.to)
+def rollback(store, version: int, dry_run: bool = False, reports: Path = REPORTS, log=print) -> int:
+    """Restore version `version` as a new live version. 0 ok/dry-run, 1 refused."""
+    source = "database"
+    found = None
+    try:
+        found = read_history(store, version) if store is not None else None
+    except Exception as e:
+        log(f"Could not read history row: {e}")
     if not found:
-        print(f"No local report with a published {ARTIFACT_NAME} v{args.to} under {REPORTS}.")
+        found = find_published(version, reports)
+        source = "local report"
+    if not found:
+        log(f"Refused: no history row {ARTIFACT_NAME}@v{version} in the database and no local report for it.")
         return 1
-    payload = found["payload"]
-    validate_payload(payload)
-    if args.dry_run:
-        print(f"Would republish v{args.to} (trainedAt {payload.get('trainedAt')}) as a new version. --dry-run: nothing written.")
+    payload = found.get("payload")
+    try:
+        validate_payload(payload or {})
+    except (ValueError, KeyError, TypeError) as e:
+        log(f"Refused: the stored payload of v{version} is invalid ({e}).")
+        return 1
+    if dry_run:
+        log(f"Would restore v{version} (trainedAt {payload.get('trainedAt')}, from {source}) as a new version. --dry-run: nothing written.")
         return 0
-    with db.connect(read_only=False) as conn:
-        before = current_version(conn)
-        version = write_artifact(conn, payload, {**found.get("metrics", {}), "rolledBackTo": args.to})
-    print(f"Restored the payload of v{args.to} as v{version} (was v{before}).")
+    metrics = {k: v for k, v in (found.get("metrics") or {}).items() if k != "previous"}
+    try:
+        new = write_artifact(store, payload, {**metrics, "rolledBackFrom": version})
+    except Exception as e:
+        log(f"Refused: database write failed ({e}).")
+        return 1
+    log(f"Restored v{version} (from {source}) as v{new}.")
     return 0
+
+
+def cmd_rollback(args) -> int:
+    try:
+        conn = db.connect(read_only=args.dry_run)
+    except BaseException as e:  # missing URL raises SystemExit
+        print(f"Database unavailable ({e}); trying local reports only.")
+        if not args.dry_run:
+            print("Refused: a real rollback needs the database.")
+            return 1
+        return rollback(None, args.to, dry_run=True)
+    with conn:
+        return rollback(conn, args.to, dry_run=args.dry_run)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -7,8 +7,10 @@ Sources:
   eval  results.jsonl answers from local eval runs (--evals): label
         1 if score >= 4 else 0; failed answers are skipped for the same
         reason. ModelQualityPrior rows are added as aggregate eval rows
-        (label = passRate, weight = samples) unless their eval run was
-        loaded from a file.
+        (label = passRate, weight = samples), except for any
+        (model, taskType, difficulty) the --evals files already cover, so
+        an eval saved with --save is not counted twice. The nightly CI has
+        no local eval files: there, rows come from priors + live only.
 
 Frame columns: source, model_id, provider, tier, task_type, band, label,
 weight, created_at, item_id, score.
@@ -17,6 +19,7 @@ weight, created_at, item_id, score.
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Mapping
@@ -108,10 +111,17 @@ def eval_frame(results: Iterable[Mapping], models: Mapping[str, Mapping], run_id
     return _frame(out)
 
 
-def prior_frame(rows: Iterable[Mapping], models: Mapping[str, Mapping], skip_runs: set[str] = frozenset()) -> pd.DataFrame:
+def prior_frame(rows: Iterable[Mapping], models: Mapping[str, Mapping], covered: set[tuple] = frozenset()) -> pd.DataFrame:
+    """ModelQualityPrior rows; rows whose (model, taskType, difficulty) is in
+    `covered` (already in the --evals files) are skipped. The count of skipped
+    rows is in .attrs["skipped"]."""
     out = []
+    skipped = 0
     for r in rows:
-        if r["eval_run_id"] in skip_runs or r["difficulty"] not in BANDS or not r["samples"]:
+        if (r["model_id"], r["task_type"], r["difficulty"]) in covered:
+            skipped += 1
+            continue
+        if r["difficulty"] not in BANDS or not r["samples"]:
             continue
         m = models.get(r["model_id"], {})
         out.append({
@@ -127,7 +137,9 @@ def prior_frame(rows: Iterable[Mapping], models: Mapping[str, Mapping], skip_run
             "item_id": f"prior:{r['model_id']}|{r['task_type']}|{r['difficulty']}",
             "score": None,
         })
-    return _frame(out)
+    df = _frame(out)
+    df.attrs["skipped"] = skipped
+    return df
 
 
 def read_eval_file(path: str | Path) -> tuple[str, list[dict]]:
@@ -141,14 +153,21 @@ def read_eval_file(path: str | Path) -> tuple[str, list[dict]]:
 
 def build_frame(live_rows, prior_rows, models: Mapping[str, Mapping], eval_files: Iterable[str | Path] = ()) -> pd.DataFrame:
     frames = [live_frame(live_rows)]
-    runs = set()
+    covered: set[tuple] = set()
     for f in eval_files:
         run_id, rows = read_eval_file(f)
-        runs.add(run_id)
-        frames.append(eval_frame(rows, models, run_id))
-    frames.append(prior_frame(prior_rows, models, runs))
+        ef = eval_frame(rows, models, run_id)
+        covered |= set(zip(ef["model_id"], ef["task_type"], ef["band"]))
+        frames.append(ef)
+    pf = prior_frame(prior_rows, models, covered)
+    skipped = pf.attrs.get("skipped", 0)
+    if covered:
+        print(f"Skipped {skipped} ModelQualityPrior row(s) already covered by --evals files.", file=sys.stderr)
+    frames.append(pf)
     frames = [f for f in frames if len(f)]
-    return pd.concat(frames, ignore_index=True) if frames else _frame([])
+    df = pd.concat(frames, ignore_index=True) if frames else _frame([])
+    df.attrs["priorsSkipped"] = skipped
+    return df
 
 
 def fetch(conn, days: int = 90) -> tuple[list[dict], list[dict], dict[str, dict]]:
@@ -171,4 +190,5 @@ def counts(df: pd.DataFrame) -> dict:
         "bySource": {k: int(v) for k, v in df["source"].value_counts().items()} if len(df) else {},
         "weightBySource": {k: round(float(v), 1) for k, v in df.groupby("source")["weight"].sum().items()} if len(df) else {},
         "models": int(df["model_id"].nunique()) if len(df) else 0,
+        "priorsSkipped": int(df.attrs.get("priorsSkipped", 0)),
     }

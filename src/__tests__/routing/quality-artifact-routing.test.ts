@@ -213,3 +213,26 @@ describe("predictQuality with an artifact", () => {
     expect(b).toBe(1);
   });
 });
+
+describe("history rows", () => {
+  it("only the row named exactly quality-model is loaded; quality-model@v3 never is", async () => {
+    const history = { ...ARTIFACT_ROW, name: "quality-model@v3" };
+    mockPrisma.routingArtifact.findUnique.mockImplementation(async ({ where }: { where: { name: string } }) =>
+      where.name === "quality-model@v3" ? history : null,
+    );
+    expect(await loadQualityArtifact()).toBeNull();
+    for (const [args] of mockPrisma.routingArtifact.findUnique.mock.calls) expect(args.where).toEqual({ name: "quality-model" });
+
+    // Routing with the flag on then matches flag off.
+    process.env.ROUTING_QUALITY_MODE = "on";
+    process.env.ROUTING_QUALITY_ARTIFACT = "off";
+    resetQualityTableCache();
+    const off = summary(await routeWithDatabase(REQUESTS[2], { policy: "quality_first" }));
+    process.env.ROUTING_QUALITY_ARTIFACT = "on";
+    resetQualityTableCache();
+    resetQualityArtifactCache();
+    const on = summary(await routeWithDatabase(REQUESTS[2], { policy: "quality_first" }));
+    expect(on).toEqual(off);
+    expect(JSON.stringify(on)).not.toContain("artifact:");
+  });
+});
