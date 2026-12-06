@@ -176,3 +176,27 @@ is fed back as live evidence. Failed answers give no evidence. It prints
 pass rate, mean cost, cost per good answer and cumulative regret against
 the oracle for the bandit, the Phase 4 quality pick, always-cheapest and
 the oracle.
+
+## Eval tooling options (step 5.1)
+
+- **Env files.** `eval:routing`, `classifier:train`, `bandit:simulate` and
+  `bandit:report` run `tsx --env-file-if-exists=.env --env-file-if-exists=.env.local`,
+  so keys in `.env.local` are loaded (`.env.local` wins over `.env`).
+- **`--per-task <n>`.** The first n prompts of each task type, alternating
+  difficulty (easy, hard, medium, …) where possible. Combines with
+  `--tasks`; replaces `--limit` when both are given.
+- **`--with-fallback`** (off by default). Routed policies are scored the way
+  production serves them: the first model in `[selected, ...fallbacks]`
+  whose answer succeeded is scored, and every attempted model's cost
+  counts, failed ones included. The policy table gains a *Fallback rate*
+  column. Without the flag, scoring is unchanged (the pick only), so older
+  runs stay comparable. Baseline and oracle rows are never routed.
+- **Judge cost.** Each result records `judgeInputTokens`,
+  `judgeOutputTokens` and `judgeCostUsd`. The console and `summary.md`
+  show total answer cost and total judge cost separately. Judges get up to
+  1500 output tokens (reasoning judges ran out at 200), the prompt asks for
+  the JSON verdict only, and an empty or unparseable verdict logs the
+  finish reason once per judge.
+- **`--dry-run`** prints an approximate cost range: items × models ×
+  (prompt tokens ≈ chars/4 + 25–100% of the item's max_tokens) at each
+  model's prices, plus judges at about 1.5× one answer.

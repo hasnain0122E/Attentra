@@ -13,10 +13,10 @@
     "db:seed": "tsx prisma/seed.ts",
     "pricing:sync": "tsx scripts/pricing-sync.ts",
     "catalog:sync": "tsx scripts/catalog-sync.ts",
-    "eval:routing": "tsx scripts/eval-routing.ts",
-    "bandit:simulate": "tsx scripts/simulate-bandit.ts",
-    "bandit:report": "tsx scripts/bandit-report.ts",
-    "classifier:train": "tsx scripts/train-classifier.ts"
+    "eval:routing": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-routing.ts",
+    "bandit:simulate": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/simulate-bandit.ts",
+    "bandit:report": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/bandit-report.ts",
+    "classifier:train": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/train-classifier.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
