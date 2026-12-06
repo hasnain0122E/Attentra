@@ -149,6 +149,10 @@ function errorToHttpStatus(code: string): number {
     case "REQUEST_TIMEOUT":
       return 504;
 
+    // Every target returned an empty answer: an upstream failure.
+    case "EMPTY_RESPONSE":
+      return 502;
+
     case "INVALID_REQUEST":
     case "INVALID_RESPONSE":
     case "CONTEXT_LENGTH":
@@ -810,6 +814,10 @@ async function handleChatCompletion(request: NextRequest) {
       {
         prisma,
         ...(temperature !== undefined && { temperature }),
+        // The caller's explicit limit only; without one the provider
+        // adapter's default applies (the router's 256-token estimate is a
+        // cost estimate, not a limit).
+        ...(maxTokens !== undefined && { maxOutputTokens: maxTokens }),
       },
     );
 

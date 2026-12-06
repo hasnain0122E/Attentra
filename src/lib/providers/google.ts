@@ -23,7 +23,8 @@ import type {
 import { AttentraProviderError } from "./types";
 
 const PROVIDER_ID = "google";
-const DEFAULT_MAX_TOKENS = 1024;
+/** Output limit when the caller sets none (reasoning models need room to think). */
+export const DEFAULT_MAX_TOKENS = 4096;
 
 /**
  * Convert Attentra messages to Google's content format.

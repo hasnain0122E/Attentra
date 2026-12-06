@@ -56,6 +56,7 @@ import {
   redactPromptContent,
   sanitizeErrorMessage,
 } from "./errors";
+import { TRUNCATION_REASONS } from "@/lib/outcomes/signals";
 import type { PrismaClient } from "@prisma/client";
 
 // ─────────────────────────────────────────────────────
@@ -64,6 +65,17 @@ import type { PrismaClient } from "@prisma/client";
 
 /** Hard upper bound on total execution attempts (primary + fallbacks). */
 export const MAX_ORCHESTRATOR_ATTEMPTS = 5;
+
+/** Adapter output limit when the caller sets none (see the provider adapters). */
+export const DEFAULT_PROVIDER_OUTPUT_TOKENS = 4096;
+
+/** Largest budget for the one same-model retry after an empty, cut-off answer. */
+export const EMPTY_RETRY_MAX_TOKENS = 16_384;
+
+/** Budget for the same-model retry: min(budget × 4, 16384). */
+export function emptyRetryBudget(budget: number | undefined): number {
+  return Math.min((budget ?? DEFAULT_PROVIDER_OUTPUT_TOKENS) * 4, EMPTY_RETRY_MAX_TOKENS);
+}
 
 /** Provider error text kept in attempt-failure logs. */
 const MAX_LOGGED_MESSAGE_LENGTH = 200;
@@ -116,6 +128,9 @@ export interface ExecutionAttempt {
   /** Provider's native model identifier */
   modelIdentifier: string;
 
+  /** Output limit sent for this attempt (absent → adapter default). */
+  maxTokens?: number;
+
   /** ISO timestamp when this attempt started */
   startedAt: string;
 
@@ -158,6 +173,13 @@ export interface ExecutionAttempt {
  * Options passed to the orchestrator per execution.
  */
 export interface OrchestratorOptions extends ExecutionOptions {
+  /**
+   * The caller's explicit output token limit. Never exceeded. When unset,
+   * the adapter default applies and an empty answer cut off at the limit
+   * is retried once on the same model with emptyRetryBudget().
+   */
+  maxOutputTokens?: number;
+
   /**
    * Maximum total attempts (primary + fallbacks).
    * Defaults to min(plan.fallbacks.length + 1, MAX_ORCHESTRATOR_ATTEMPTS).
@@ -298,10 +320,22 @@ export class ExecutionOrchestrator {
 
     const attempts: ExecutionAttempt[] = [];
     let lastResult: ExecutionResult | null = null;
+    const callerLimit = options?.maxOutputTokens;
+    let totalCost: number | undefined;
 
-    // 4. Execute targets in order
-    for (let i = 0; i < maxAttempts && i < targets.length; i++) {
-      const target = targets[i];
+    // 4. Execute targets in order. `i` counts attempts (capped at
+    //    maxAttempts); `t` is the target index. An empty answer cut off at
+    //    the output limit (no caller limit) retries the same target once
+    //    with a larger budget, which uses one attempt.
+    let t = 0;
+    let budget: number | null = callerLimit ?? null;
+    let retriedTarget = -1;
+    // The same-model retry adds one attempt to the default budget (so every
+    // fallback still gets its turn), never beyond MAX_ORCHESTRATOR_ATTEMPTS
+    // and never beyond an explicit options.maxAttempts.
+    let limit = maxAttempts;
+    for (let i = 0; i < limit && t < targets.length; i++) {
+      const target = targets[t];
       const attemptStart = new Date();
 
       // Build a single-target plan for the dispatcher
@@ -320,20 +354,36 @@ export class ExecutionOrchestrator {
         singleTargetPlan,
         messages,
         { timeoutMs: options?.timeoutMs },
-        { temperature: options?.temperature }
+        { temperature: options?.temperature, maxTokens: budget }
       );
+
+      // A "successful" call with no text is a failed attempt (the user
+      // would get a blank reply). Its tokens were paid for and are kept.
+      const emptyAnswer = result.success && !result.content?.trim();
+      const cutOff = emptyAnswer && TRUNCATION_REASONS.has((result.finishReason ?? "").toLowerCase());
+      if (emptyAnswer) {
+        result.success = false;
+        result.error = {
+          code: "EMPTY_RESPONSE",
+          message: `Provider returned an empty answer (finish reason: ${result.finishReason ?? "unknown"})`,
+          retryable: true,
+        };
+      }
 
       const attemptEnd = new Date();
       const latencyMs = result.latencyMs ?? (attemptEnd.getTime() - attemptStart.getTime());
 
-      // Calculate actual cost from usage + pricing if prisma is available
+      // Actual cost from usage + pricing whenever usage was reported:
+      // empty attempts were paid for too.
       const actualCost =
-        result.success && result.usage && options?.prisma
+        result.usage && options?.prisma
           ? await computeActualCost(options.prisma, target.modelId, result.usage)
           : undefined;
+      if (actualCost !== undefined) totalCost = (totalCost ?? 0) + actualCost;
 
       const attempt: ExecutionAttempt = {
         attemptNumber: i + 1,
+        ...(budget !== null && { maxTokens: budget }),
         providerId: target.providerId,
         modelId: target.modelId,
         modelIdentifier: target.modelIdentifier,
@@ -368,7 +418,9 @@ export class ExecutionOrchestrator {
           code: result.error.code,
           category: classifyAttemptFailure(result.error.code, result.error.message),
           retryable: result.error.retryable,
-          willFallback: fallsThrough && i + 1 < Math.min(maxAttempts, targets.length),
+          willFallback: fallsThrough && (cutOff && callerLimit === undefined && retriedTarget !== t
+            ? i + 1 < Math.min(limit + (options?.maxAttempts === undefined ? 1 : 0), MAX_ORCHESTRATOR_ATTEMPTS)
+            : i + 1 < limit && t + 1 < targets.length),
           latencyMs,
           message: redactPromptContent(
             sanitizeErrorMessage(result.error.message),
@@ -383,9 +435,18 @@ export class ExecutionOrchestrator {
           result,
           target,
           attempts,
-          i > 0, // fallbackUsed
-          actualCost
+          t > 0, // fallbackUsed: a different target answered
+          totalCost
         );
+      }
+
+      // 5a'. Empty answer cut off at the limit, no caller limit: retry the
+      //      same target once with a larger budget (one attempt).
+      if (cutOff && callerLimit === undefined && retriedTarget !== t) {
+        retriedTarget = t;
+        budget = emptyRetryBudget(budget ?? undefined);
+        if (options?.maxAttempts === undefined) limit = Math.min(limit + 1, MAX_ORCHESTRATOR_ATTEMPTS);
+        continue;
       }
 
       // 5b. Non-retryable failure — stop immediately (no fallback).
@@ -403,6 +464,8 @@ export class ExecutionOrchestrator {
       }
 
       // 5c. Retryable failure — continue to next target
+      t++;
+      budget = callerLimit ?? null;
     }
 
     // 6. All attempts exhausted (or stopped at non-retryable failure)

@@ -32,12 +32,14 @@ export interface AttemptLike {
 /** Minimal shape of an orchestrator result needed to derive signals. */
 export interface ExecutionLike {
   success: boolean;
+  /** Final answer text; an empty answer is treated as an error. */
+  content?: string;
   finishReason?: string;
   fallback?: { used?: boolean };
   executionAttempts: AttemptLike[];
 }
 
-const TRUNCATION_REASONS = new Set(["length", "max_tokens"]);
+export const TRUNCATION_REASONS = new Set(["length", "max_tokens", "max_output_tokens"]);
 
 const CONTENT_FILTER_REASONS = new Set([
   "content_filter",
@@ -53,22 +55,26 @@ const CONTENT_FILTER_REASONS = new Set([
 /**
  * Derive implicit signals from an execution result.
  *
- * - errored:         no attempt succeeded
+ * - errored:         no attempt succeeded, or the final answer is empty
  * - fallbackUsed:    the primary failed and a later candidate answered
  * - truncated:       the answer stopped at the token limit
  * - contentFiltered: the provider refused or filtered the answer
  */
 export function deriveImplicitSignals(result: ExecutionLike): Omit<OutcomeSignals, "rating" | "regenerated"> {
   const reason = (result.finishReason ?? "").toLowerCase();
+  // A "successful" call with no text gave the user nothing: an error, never
+  // "accepted" or "truncated". `content` absent (older callers) → unchanged.
+  const empty = result.content !== undefined && !result.content.trim();
+  const answered = result.success && !empty;
   const fallbackUsed =
     result.fallback?.used === true ||
-    (result.success && result.executionAttempts.length > 1);
+    (answered && result.executionAttempts.length > 1);
 
   return {
-    errored: !result.success,
+    errored: !answered,
     fallbackUsed,
-    truncated: result.success && TRUNCATION_REASONS.has(reason),
-    contentFiltered: result.success && CONTENT_FILTER_REASONS.has(reason),
+    truncated: answered && TRUNCATION_REASONS.has(reason),
+    contentFiltered: answered && CONTENT_FILTER_REASONS.has(reason),
   };
 }
 

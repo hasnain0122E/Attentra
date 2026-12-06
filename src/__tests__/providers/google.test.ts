@@ -88,6 +88,16 @@ describe("Google Execution Adapter", () => {
     vi.unstubAllEnvs();
   });
 
+  it("uses a 4096-token output limit when the request sets none", async () => {
+    mockGenerateContent.mockResolvedValue(mockSuccessResult());
+
+    await createGoogleAdapter().execute({ ...makeRequest(), maxTokens: undefined });
+
+    expect(mockGetGenerativeModel).toHaveBeenCalledWith(
+      expect.objectContaining({ generationConfig: expect.objectContaining({ maxOutputTokens: 4096 }) }),
+    );
+  });
+
   it("A. maps the request and normalizes a successful response", async () => {
     mockGenerateContent.mockResolvedValue(mockSuccessResult());
 

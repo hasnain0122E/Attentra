@@ -17,6 +17,7 @@
     "eval:routing": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-routing.ts",
     "bandit:simulate": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/simulate-bandit.ts",
     "bandit:report": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/bandit-report.ts",
+    "artifact:compare": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/artifact-compare.ts",
     "classifier:train": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/train-classifier.ts"
   },
   "dependencies": {

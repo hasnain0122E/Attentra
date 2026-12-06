@@ -64,6 +64,7 @@ import {
   parseEvalDataset,
   parseJudgeVerdict,
   renderEvalReport,
+  isLengthFinish,
   isTruncated,
   planJob,
   retryBudget,
@@ -82,9 +83,11 @@ import type { ModelCandidate } from "../src/lib/routing/types";
 // Reasoning models (gpt-5 family) spend part of the output budget on hidden
 // reasoning; 1024 left some answers empty.
 const DEFAULT_MAX_TOKENS = 4096;
-// Reasoning judges spend budget before writing the verdict; 200 left 27 of
-// 90 answers ungraded.
-const JUDGE_MAX_TOKENS = 1500;
+// Reasoning judges spend budget before writing the verdict: 200 left 27 of
+// 90 answers ungraded, 1500 still cut one off. A judge that returns no
+// verdict at a length limit is retried once with JUDGE_RETRY_MAX_TOKENS.
+const JUDGE_MAX_TOKENS = 4000;
+const JUDGE_RETRY_MAX_TOKENS = 8000;
 
 // ── CLI ────────────────────────────────────────────
 
@@ -291,24 +294,31 @@ async function main() {
     let judgeOut = 0;
     let judgeCost = 0;
     for (const j of judgesFor(r.providerId, judge, crossJudge)) {
-      const res = await call(
-        j,
-        [
-          { role: "system", content: JUDGE_SYSTEM_PROMPT },
-          { role: "user", content: buildJudgePrompt(item, r.answer) },
-        ],
-        JUDGE_MAX_TOKENS,
-      );
+      const judgeOnce = async (maxTokens: number) => {
+        const res = await call(
+          j,
+          [
+            { role: "system", content: JUDGE_SYSTEM_PROMPT },
+            { role: "user", content: buildJudgePrompt(item, r.answer!) },
+          ],
+          maxTokens,
+        );
+        // Every call is paid, the retried one included.
+        if (res.usage) {
+          judgeIn += res.usage.inputTokens;
+          judgeOut += res.usage.outputTokens;
+          judgeCost += (res.usage.inputTokens / 1000) * j.inputPricePer1k + (res.usage.outputTokens / 1000) * j.outputPricePer1k;
+        }
+        return { res, verdict: res.success ? parseJudgeVerdict(res.content) : null };
+      };
+      let { res, verdict } = await judgeOnce(JUDGE_MAX_TOKENS);
+      if (res.success && !verdict && isLengthFinish(res.finishReason)) {
+        ({ res, verdict } = await judgeOnce(JUDGE_RETRY_MAX_TOKENS));
+      }
       if (!res.success && !warnedJudges.has(j.modelIdentifier)) {
         warnedJudges.add(j.modelIdentifier);
         console.warn(`Judge ${j.modelIdentifier} failed: ${res.error?.code ?? "unknown"} ${res.error?.message ?? ""}`);
       }
-      if (res.usage) {
-        judgeIn += res.usage.inputTokens;
-        judgeOut += res.usage.outputTokens;
-        judgeCost += (res.usage.inputTokens / 1000) * j.inputPricePer1k + (res.usage.outputTokens / 1000) * j.outputPricePer1k;
-      }
-      const verdict = res.success ? parseJudgeVerdict(res.content) : null;
       if (res.success && !verdict && !warnedUnparsed.has(j.modelIdentifier)) {
         warnedUnparsed.add(j.modelIdentifier);
         console.warn(

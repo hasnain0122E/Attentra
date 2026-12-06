@@ -269,3 +269,28 @@ the old `ModelQualityPrior` rows (same model × task × difficulty key).
 The report's "Failures" section lists failures by error code per model and
 how many answers needed the larger budget; mean latency shows "—" when a
 cell has no successful answer.
+
+## Empty answers, judge cut-offs and artifact comparison (step 8)
+
+Production: an answer that comes back successful but empty is a failed
+attempt (`EMPTY_RESPONSE`, retryable). If it stopped at the output limit
+and the caller set no `max_tokens`, the same model is retried once with
+`min(budget × 4, 16384)` (one attempt against the cap); otherwise, or if the
+retry is empty too, the next fallback runs. An explicit caller limit is
+never exceeded. Every attempt's tokens are costed, empty ones included. An
+empty final answer is recorded as `errored`, never "accepted" or
+"truncated". Without a caller limit the provider gets the adapter default
+(Anthropic and Google 4096; OpenAI no limit, so the model's own default);
+the router's output-token estimate is used for cost only.
+
+Judges: `JUDGE_MAX_TOKENS` is 4000; a judge that returns no verdict at a
+length limit is retried once with 8000 (both calls count in judge cost).
+
+Before switching on `ROUTING_QUALITY_ARTIFACT`, run
+`npm run artifact:compare -- --days 14` (read-only). It re-scores recent
+routing decisions with the live `quality-model` artifact off and on (or the
+eval prompts, when fewer than 20 decisions carry quality details) and prints
+how many picks change, the top switches, cost per request, tier shares, how
+many predictions came from artifact cells, and guardrail warnings (a task
+moving > 50% of picks to a light-tier model; Google losing or taking all of
+a task's share).
