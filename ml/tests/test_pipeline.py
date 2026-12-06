@@ -188,3 +188,27 @@ def test_find_published(tmp_path):
     (tmp_path / "r1" / "published.json").write_text('{"name":"quality-model","version":4,"payload":{"schema":1,"cells":{}}}')
     assert cli.find_published(4, tmp_path)["version"] == 4
     assert cli.find_published(5, tmp_path) is None
+
+
+def test_failed_eval_rows_never_become_training_rows(tmp_path):
+    """EMPTY_ANSWER / TRUNCATED / provider errors in results.jsonl are skipped
+    (availability or eval-setup limits, not quality) — Google rows included."""
+    import json as _json
+
+    run = tmp_path / "run7"
+    run.mkdir()
+    rows = [
+        {"itemId": "h1", "task": "CODING", "difficulty": "hard", "modelId": "a", "success": False, "errorCode": "EMPTY_ANSWER",
+         "outputTokens": 2048, "costUsd": 0.05, "score": 1},
+        {"itemId": "h1", "task": "CODING", "difficulty": "hard", "modelId": "o", "success": False, "errorCode": "TRUNCATED",
+         "retriedMaxTokens": 8192, "costUsd": 0.01},
+        {"itemId": "h1", "task": "CODING", "difficulty": "hard", "modelId": "g", "success": False, "errorCode": "AUTHENTICATION_ERROR"},
+        {"itemId": "h2", "task": "CODING", "difficulty": "hard", "modelId": "g", "success": True, "score": 5, "costUsd": 0.0001},
+        {"itemId": "h2", "task": "CODING", "difficulty": "hard", "modelId": "a", "success": True, "score": 4, "retriedMaxTokens": 8192},
+    ]
+    (run / "results.jsonl").write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
+    df = build_frame([], [], MODELS, [run])
+    assert len(df) == 2
+    assert set(df["item_id"]) == {"run7:h2"}
+    assert sorted(df["model_id"]) == ["a", "g"]  # Google kept when it answered
+    assert list(df["label"]) == [1.0, 1.0]

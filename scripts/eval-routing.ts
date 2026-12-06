@@ -25,6 +25,9 @@
  *   --no-judge           Skip grading (collect answers, cost, latency only)
  *   --baseline <id>      Baseline model identifier (default: priciest candidate)
  *   --resume <dir>       Reuse answers/grades already in <dir>/results.jsonl
+ *   --rerun-failed       With --resume only: re-run answers whose previous result
+ *                        is EMPTY_ANSWER or TRUNCATED (never provider errors),
+ *                        at the larger retry budget, then grade them
  *   --save               Upsert ModelQualityPrior rows from this run
  *   --holdout <f>        Fraction of items held out for the quality-predictor
  *                        row (default 0.5). Its priors are recomputed from the
@@ -53,7 +56,7 @@ import {
   buildJudgePrompt,
   buildQualityMatrix,
   datasetCoverage,
-  estimateEvalCost,
+  estimateJobsCost,
   evaluatePolicy,
   evaluatePolicyWithFallback,
   judgesFor,
@@ -61,7 +64,11 @@ import {
   parseEvalDataset,
   parseJudgeVerdict,
   renderEvalReport,
+  isTruncated,
+  planJob,
+  retryBudget,
   selectPerTask,
+  summarizeFailures,
   summarizeRunCosts,
   type EvalItem,
   type EvalResult,
@@ -202,26 +209,16 @@ async function main() {
   console.log(`Baseline: ${baseline?.modelIdentifier ?? "none"}`);
   console.log(`Answer calls: ${items.length * models.length}`);
 
-  if (flag("dry-run")) {
-    const est = estimateEvalCost(items, models, DEFAULT_MAX_TOKENS, judge, crossJudge);
-    const u = (n: number) => `$${n.toFixed(4)}`;
-    console.log(
-      `Estimated cost (approximate; output 25–100% of max_tokens, judges ≈1.5× an answer):\n` +
-        `  answers ${u(est.answers.low)}–${u(est.answers.high)} · judges ${u(est.judges.low)}–${u(est.judges.high)} · ` +
-        `total ${u(est.total.low)}–${u(est.total.high)}`,
-    );
-    return;
-  }
-  if (!noJudge && !judge) throw new Error("No judge model available; pass --judge or --no-judge");
+  const rerunFailed = flag("rerun-failed");
+  if (rerunFailed && !arg("resume")) throw new Error("--rerun-failed is only valid with --resume <dir>");
 
   const runId = arg("resume")
     ? path.basename(arg("resume")!)
     : new Date().toISOString().replace(/[:.]/g, "-");
   const outDir = arg("resume") ?? path.join("reports", "evals", runId);
-  mkdirSync(outDir, { recursive: true });
   const resultsPath = path.join(outDir, "results.jsonl");
 
-  // Resume: keep finished results.
+  // Resume: keep finished results (read-only; also used by --dry-run).
   const done = new Map<string, EvalResult>();
   if (existsSync(resultsPath)) {
     for (const line of readFileSync(resultsPath, "utf8").split("\n").filter(Boolean)) {
@@ -230,6 +227,44 @@ async function main() {
     }
     console.log(`Resuming with ${done.size} finished results`);
   }
+
+  const jobs = items
+    .flatMap((item) => models.map((model) => ({ item, model })))
+    .map((j) => ({ ...j, plan: planJob(done.get(`${j.item.id}|${j.model.modelId}`), { noJudge, rerunFailed }) }))
+    .filter((j) => j.plan !== "skip");
+  const planCount = (p: string) => jobs.filter((j) => j.plan === p).length;
+  console.log(`Planned: ${planCount("answer")} new answers · ${planCount("rerun")} re-runs · ${planCount("grade")} grade-only`);
+
+  if (flag("dry-run")) {
+    for (const j of jobs.filter((j) => j.plan === "rerun")) {
+      const prev = done.get(`${j.item.id}|${j.model.modelId}`)!;
+      console.log(
+        `  re-run ${j.model.modelIdentifier} · ${j.item.task}/${j.item.difficulty} · ${j.item.id} ` +
+          `(was ${prev.errorCode}, ${prev.outputTokens ?? "?"} output tokens; new budget ${retryBudget(j.item.maxTokens ?? DEFAULT_MAX_TOKENS)})`,
+      );
+    }
+    const est = estimateJobsCost(
+      jobs.map((j) => ({
+        item: j.item,
+        model: j.model,
+        answer: j.plan !== "grade",
+        startTokens: j.plan === "rerun" ? retryBudget(j.item.maxTokens ?? DEFAULT_MAX_TOKENS) : undefined,
+      })),
+      DEFAULT_MAX_TOKENS,
+      noJudge ? undefined : judge,
+      noJudge ? undefined : crossJudge,
+    );
+    const u = (n: number) => `$${n.toFixed(4)}`;
+    console.log(
+      `Estimated cost (approximate; output 25–100% of max_tokens, judges ≈1.5× an answer; ` +
+        `retries: none at the low end, every answer retried at the larger budget at the high end):\n` +
+        `  answers ${u(est.answers.low)}–${u(est.answers.high)} · retries ${u(est.retries.low)}–${u(est.retries.high)} · ` +
+        `judges ${u(est.judges.low)}–${u(est.judges.high)} · total ${u(est.total.low)}–${u(est.total.high)}`,
+    );
+    return;
+  }
+  if (!noJudge && !judge) throw new Error("No judge model available; pass --judge or --no-judge");
+  mkdirSync(outDir, { recursive: true });
 
   const registry = createDefaultProviderRegistry();
 
@@ -299,40 +334,81 @@ async function main() {
     }
   }
 
-  const jobs = items.flatMap((item) => models.map((model) => ({ item, model })));
-  let finished = 0;
+  const priceOf = (model: ModelCandidate, inputTokens?: number, outputTokens?: number) =>
+    inputTokens !== undefined && outputTokens !== undefined
+      ? (inputTokens / 1000) * model.inputPricePer1k + (outputTokens / 1000) * model.outputPricePer1k
+      : undefined;
 
-  await pool(jobs, Number(arg("concurrency") ?? 4), async ({ item, model }) => {
+  /** One answer call → result (success needs a non-empty answer). */
+  async function answerOnce(item: EvalItem, model: ModelCandidate, maxTokens: number): Promise<EvalResult> {
+    const res = await call(model, [{ role: "user", content: item.prompt }], maxTokens);
+    const inputTokens = res.usage?.inputTokens;
+    const outputTokens = res.usage?.outputTokens;
+    return {
+      itemId: item.id,
+      task: item.task,
+      difficulty: item.difficulty,
+      modelId: model.modelId,
+      modelIdentifier: model.modelIdentifier,
+      providerId: model.providerId,
+      // An empty answer is a failure, not an ungradable success.
+      success: res.success && Boolean(res.content?.trim()),
+      answer: res.content,
+      errorCode: res.error?.code ?? (res.success && !res.content?.trim() ? "EMPTY_ANSWER" : undefined),
+      inputTokens,
+      outputTokens,
+      latencyMs: res.latencyMs,
+      costUsd: priceOf(model, inputTokens, outputTokens),
+      finishReason: res.finishReason,
+    };
+  }
+
+  /**
+   * Answer, retrying once at retryBudget() when truncated. Both calls' cost
+   * is kept (plus `priorCostUsd`, e.g. the failed call being re-run). Still
+   * truncated after the larger budget → TRUNCATED (a real failure).
+   */
+  async function answer(item: EvalItem, model: ModelCandidate, startTokens: number, priorCostUsd = 0): Promise<EvalResult> {
+    const max = item.maxTokens ?? DEFAULT_MAX_TOKENS;
+    const bigger = retryBudget(max);
+    let r = await answerOnce(item, model, startTokens);
+    let spent = priorCostUsd + (r.costUsd ?? 0);
+    let budget = startTokens;
+    if (isTruncated(r, startTokens) && bigger > startTokens) {
+      r = await answerOnce(item, model, bigger);
+      spent += r.costUsd ?? 0;
+      budget = bigger;
+    }
+    if (budget > max) r.retriedMaxTokens = budget;
+    r.costUsd = Math.round(spent * 1e8) / 1e8;
+    if (isTruncated(r, budget)) {
+      r.success = false;
+      r.errorCode = "TRUNCATED";
+    }
+    return r;
+  }
+
+  let finished = 0;
+  const truncationLog = { retried: 0, fixed: 0, truncated: 0 };
+
+  await pool(jobs, Number(arg("concurrency") ?? 4), async ({ item, model, plan }) => {
     const key = `${item.id}|${model.modelId}`;
     const previous = done.get(key);
-    if (previous && (noJudge || previous.score !== undefined || !previous.success)) return;
 
     let r: EvalResult;
-    if (previous) {
-      r = previous;
+    if (plan === "grade") {
+      r = previous!;
+    } else if (plan === "rerun") {
+      // The previous call ran out of budget: go straight to the larger one.
+      // Its cost was spent, so it stays in costUsd.
+      r = await answer(item, model, retryBudget(item.maxTokens ?? DEFAULT_MAX_TOKENS), previous!.costUsd ?? 0);
     } else {
-      const res = await call(model, [{ role: "user", content: item.prompt }], item.maxTokens ?? DEFAULT_MAX_TOKENS);
-      const inputTokens = res.usage?.inputTokens;
-      const outputTokens = res.usage?.outputTokens;
-      r = {
-        itemId: item.id,
-        task: item.task,
-        difficulty: item.difficulty,
-        modelId: model.modelId,
-        modelIdentifier: model.modelIdentifier,
-        providerId: model.providerId,
-        // An empty answer is a failure, not an ungradable success.
-        success: res.success && Boolean(res.content?.trim()),
-        answer: res.content,
-        errorCode: res.error?.code ?? (res.success && !res.content?.trim() ? "EMPTY_ANSWER" : undefined),
-        inputTokens,
-        outputTokens,
-        latencyMs: res.latencyMs,
-        costUsd:
-          inputTokens !== undefined && outputTokens !== undefined
-            ? (inputTokens / 1000) * model.inputPricePer1k + (outputTokens / 1000) * model.outputPricePer1k
-            : undefined,
-      };
+      r = await answer(item, model, item.maxTokens ?? DEFAULT_MAX_TOKENS);
+    }
+    if (r.retriedMaxTokens) {
+      truncationLog.retried++;
+      if (r.success) truncationLog.fixed++;
+      else if (r.errorCode === "TRUNCATED") truncationLog.truncated++;
     }
 
     await grade(item, r);
@@ -341,6 +417,12 @@ async function main() {
     finished++;
     if (finished % 20 === 0) console.log(`  ${finished}/${jobs.length}`);
   });
+
+  if (truncationLog.retried) {
+    console.log(
+      `Larger token budget: ${truncationLog.retried} answer(s) · ${truncationLog.fixed} answered · ${truncationLog.truncated} still TRUNCATED`,
+    );
+  }
 
   // Last line per key wins (resume appends).
   const results = [...done.values()];
@@ -421,6 +503,7 @@ async function main() {
     policies,
     baselineName: policies[0]?.name ?? "",
     matrix,
+    failures: summarizeFailures(results),
   });
   writeFileSync(path.join(outDir, "summary.md"), report);
   console.log("\n" + report);

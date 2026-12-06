@@ -47,6 +47,11 @@ export interface EvalResult {
   outputTokens?: number;
   latencyMs?: number;
   costUsd?: number;
+  /** Provider finish reason of the kept call (e.g. stop, length, max_tokens). */
+  finishReason?: string;
+  /** Set when the answer was truncated and retried once with this budget;
+   *  costUsd then includes both calls. */
+  retriedMaxTokens?: number;
   /** Final 1–5 score (mean of judges); undefined if ungraded. */
   score?: number;
   /** Individual judge scores, keyed by judge model identifier. */

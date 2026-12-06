@@ -247,3 +247,25 @@ the production database, so an unmerged PR's migration must not run), stops
 the deploy if the migration fails, and always runs `next build`.
 
 See `ml/README.md` for setup, the nightly GitHub Action and the secret.
+
+## Truncated answers (step 7)
+
+Reasoning models can spend the whole `max_tokens` budget before writing
+anything and return an empty answer. That is an eval-setup limit, not a bad
+answer, so the eval records every answer's `finishReason` and, when an
+answer is truncated (a length finish reason, or an empty answer that used
+≥ 90% of the budget), retries it once with `min(max_tokens × 4, 16384)`.
+Both calls are paid and both count in `costUsd`; the answer gets
+`retriedMaxTokens`. Still truncated after that → `TRUNCATED`, a real
+failure that scores 1 like any other failure.
+
+`--rerun-failed` (with `--resume <dir>` only) re-runs the `EMPTY_ANSWER` and
+`TRUNCATED` answers of an existing run at the larger budget and grades
+them. Provider errors (missing keys, unavailable models, Gemini on the
+unpaid key) are never re-run. With `--save`, the corrected cells overwrite
+the old `ModelQualityPrior` rows (same model × task × difficulty key).
+`--dry-run` lists the re-runs and includes the possible retry cost.
+
+The report's "Failures" section lists failures by error code per model and
+how many answers needed the larger budget; mean latency shows "—" when a
+cell has no successful answer.
