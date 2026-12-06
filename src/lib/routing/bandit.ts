@@ -162,9 +162,11 @@ export function sampleBeta(a: number, b: number, rand: () => number): number {
 
 // ── Posterior ──────────────────────────────────────
 
-/** Table with live evidence removed (prior p uses tier + eval only). */
+/** Table with live evidence removed (prior p uses tier/artifact + eval only). */
 function withoutLive(table: QualityTable): QualityTable {
-  return { priors: table.priors, live: new Map(), liveBand: new Map() };
+  const stripped: QualityTable = { priors: table.priors, live: new Map(), liveBand: new Map() };
+  if (table.artifact) stripped.artifact = table.artifact;
+  return stripped;
 }
 
 /**

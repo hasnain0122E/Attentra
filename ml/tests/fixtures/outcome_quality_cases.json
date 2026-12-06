@@ -1,0 +1,541 @@
+[
+  {
+    "input": {
+      "rating": null,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 0.75
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 0.4
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 0.3
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 0.3
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 0.2
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 0.2
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 0.2
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 0.2
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": 1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 1
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": false,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": false,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": false,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": false
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": -1,
+      "errored": true,
+      "fallbackUsed": false,
+      "regenerated": true,
+      "contentFiltered": true,
+      "truncated": true
+    },
+    "expected": 0
+  },
+  {
+    "input": {
+      "rating": null,
+      "errored": false,
+      "fallbackUsed": true,
+      "regenerated": false,
+      "contentFiltered": false,
+      "truncated": false
+    },
+    "expected": 0.75
+  }
+]

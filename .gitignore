@@ -12,3 +12,8 @@ test-output.txt
 
 # TypeScript build cache
 *.tsbuildinfo
+# Python training pipeline (ml/)
+ml/.venv/
+ml/reports/
+__pycache__/
+.pytest_cache/

@@ -200,3 +200,34 @@ the oracle.
 - **`--dry-run`** prints an approximate cost range: items × models ×
   (prompt tokens ≈ chars/4 + 25–100% of the item's max_tokens) at each
   model's prices, plus judges at about 1.5× one answer.
+
+## ML training pipeline (step 6)
+
+Training happens offline in Python (`ml/`); serving stays in TypeScript.
+The trainer reads successful outcomes, `ModelQualityPrior` and local eval
+results, compares a LightGBM candidate against the Phase 4 predictor on
+held-out data, and — only if it is ≥ 2% better on Brier score with ≥ 200
+training rows — publishes a calibrated lookup table to `RoutingArtifact`
+`quality-model` at `version + 1`.
+
+Why the split: Python has the right tools for training and evaluation;
+the request path stays TypeScript-only, with no model binary and no extra
+latency (a cached table lookup); and every artifact is versioned, so a bad
+night can be rolled back (`python -m attentra_ml.cli rollback --to <v>`)
+or switched off instantly with `ROUTING_QUALITY_ARTIFACT=off`.
+
+With `ROUTING_QUALITY_ARTIFACT=on`, `predictQuality` uses a cell's `p` as
+the prior (pseudo-count `min(n, 50)`) in place of the tier prior and the
+eval prior, then adds live evidence as before; `sources` shows
+`artifact:v<version>`. The bandit's Beta prior inherits it. Contexts
+without a cell use today's logic. Errored requests are never training
+rows, and Google models are trained and served like any other.
+
+Rollout:
+
+1. `cd ml && python -m attentra_ml.cli train --evals ../reports/evals/*` and read `ml/reports/<ts>/report.md`.
+2. `python -m attentra_ml.cli publish --evals ../reports/evals/*` (writes only if the gate passes).
+3. Set `ROUTING_QUALITY_ARTIFACT=on` (with `ROUTING_QUALITY_MODE` or `ROUTING_BANDIT_MODE` at `shadow`/`on`; the artifact only feeds those).
+4. Watch `npm run bandit:report`; roll back or set the flag `off` if quality drops.
+
+See `ml/README.md` for setup, the nightly GitHub Action and the secret.
