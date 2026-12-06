@@ -1,0 +1,363 @@
+[
+  {
+    "input": {
+      "tier": "LIGHT",
+      "band": "easy"
+    },
+    "expected": {
+      "p": 0.8,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "LIGHT",
+      "band": "medium"
+    },
+    "expected": {
+      "p": 0.6,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "LIGHT",
+      "band": "hard"
+    },
+    "expected": {
+      "p": 0.4,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "MID",
+      "band": "easy"
+    },
+    "expected": {
+      "p": 0.88,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "MID",
+      "band": "medium"
+    },
+    "expected": {
+      "p": 0.75,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "MID",
+      "band": "hard"
+    },
+    "expected": {
+      "p": 0.58,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "HEAVY",
+      "band": "easy"
+    },
+    "expected": {
+      "p": 0.93,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "HEAVY",
+      "band": "medium"
+    },
+    "expected": {
+      "p": 0.85,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "HEAVY",
+      "band": "hard"
+    },
+    "expected": {
+      "p": 0.75,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": null,
+      "band": "easy"
+    },
+    "expected": {
+      "p": 0.8,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": null,
+      "band": "medium"
+    },
+    "expected": {
+      "p": 0.65,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": null,
+      "band": "hard"
+    },
+    "expected": {
+      "p": 0.5,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "mid",
+      "band": "easy"
+    },
+    "expected": {
+      "p": 0.88,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "mid",
+      "band": "medium"
+    },
+    "expected": {
+      "p": 0.75,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "mid",
+      "band": "hard"
+    },
+    "expected": {
+      "p": 0.58,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "MID",
+      "band": "medium",
+      "eval": {
+        "passRate": 0.5,
+        "samples": 10
+      }
+    },
+    "expected": {
+      "p": 0.5833,
+      "samples": 10,
+      "sources": [
+        "tier",
+        "eval:10"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "LIGHT",
+      "band": "hard",
+      "eval": {
+        "passRate": 0.9,
+        "samples": 3
+      },
+      "live": {
+        "meanQuality": 0.6,
+        "samples": 40
+      }
+    },
+    "expected": {
+      "p": 0.5979,
+      "samples": 43,
+      "sources": [
+        "tier",
+        "eval:3",
+        "live:40"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "HEAVY",
+      "band": "easy",
+      "live": {
+        "meanQuality": 0.75,
+        "samples": 1000
+      }
+    },
+    "expected": {
+      "p": 0.7544,
+      "samples": 200,
+      "sources": [
+        "tier",
+        "live:200"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "MID",
+      "band": "hard",
+      "live": {
+        "meanQuality": 0.3,
+        "samples": 50
+      },
+      "liveBand": {
+        "meanQuality": 0.95,
+        "samples": 10
+      }
+    },
+    "expected": {
+      "p": 0.8267,
+      "samples": 10,
+      "sources": [
+        "tier",
+        "live-band:10"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "MID",
+      "band": "hard",
+      "live": {
+        "meanQuality": 0.3,
+        "samples": 50
+      },
+      "liveBand": {
+        "meanQuality": 0.95,
+        "samples": 9
+      }
+    },
+    "expected": {
+      "p": 0.3255,
+      "samples": 50,
+      "sources": [
+        "tier",
+        "live:50"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": null,
+      "band": "medium",
+      "eval": {
+        "passRate": 1,
+        "samples": 7
+      },
+      "liveBand": {
+        "meanQuality": 0.123456,
+        "samples": 333
+      }
+    },
+    "expected": {
+      "p": 0.1648,
+      "samples": 207,
+      "sources": [
+        "tier",
+        "eval:7",
+        "live-band:200"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "LIGHT",
+      "band": "easy",
+      "eval": {
+        "passRate": 0.4,
+        "samples": 0
+      }
+    },
+    "expected": {
+      "p": 0.8,
+      "samples": 0,
+      "sources": [
+        "tier"
+      ]
+    }
+  },
+  {
+    "input": {
+      "tier": "HEAVY",
+      "band": "medium",
+      "eval": {
+        "passRate": 0.333333,
+        "samples": 9
+      },
+      "live": {
+        "meanQuality": 0.71,
+        "samples": 17
+      }
+    },
+    "expected": {
+      "p": 0.6232,
+      "samples": 26,
+      "sources": [
+        "tier",
+        "eval:9",
+        "live:17"
+      ]
+    }
+  }
+]

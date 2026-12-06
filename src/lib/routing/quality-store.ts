@@ -19,6 +19,8 @@
 import { prisma } from "@/lib/prisma";
 import { IMPLICIT_QUALITY } from "@/lib/outcomes/signals";
 
+import { loadQualityArtifact, qualityArtifactMode } from "./quality-artifact";
+
 import {
   emptyQualityTable,
   liveKey,
@@ -180,6 +182,12 @@ export async function loadQualityTable(now: number = Date.now()): Promise<Qualit
       prisma.$queryRawUnsafe<LiveBandRow[]>(LIVE_BAND_QUALITY_SQL, since),
     ]);
     const table = rowsToQualityTable(priorRows, liveRows, bandRows);
+    // Step 6: trained prior, only when ROUTING_QUALITY_ARTIFACT=on.
+    // loadQualityArtifact never throws; null leaves today's logic.
+    if (qualityArtifactMode() === "on") {
+      const artifact = await loadQualityArtifact(now);
+      if (artifact) table.artifact = artifact;
+    }
     cache = { at: now, table };
     return table;
   } catch (error) {

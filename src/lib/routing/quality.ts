@@ -17,6 +17,7 @@
  * the policy's quality bar.
  */
 
+import type { QualityArtifact } from "./quality-artifact";
 import type { ModelCandidate, ModelScore, RoutingTaskType } from "./types";
 
 export type DifficultyBand = "easy" | "medium" | "hard";
@@ -45,6 +46,12 @@ export interface QualityTable {
   liveBand: Map<string, QualityLiveEntry>;
   /** Set when loading failed: the router then behaves as mode "off". */
   unavailable?: boolean;
+  /**
+   * Trained lookup table (step 6), attached only when
+   * ROUTING_QUALITY_ARTIFACT=on. A matching cell replaces the tier prior
+   * and the eval prior (the trainer already learned from eval results).
+   */
+  artifact?: QualityArtifact | null;
 }
 
 export interface QualityPrediction {
@@ -58,6 +65,9 @@ export interface QualityPrediction {
 
 /** Pseudo-count of the tier prior. */
 export const TIER_PRIOR_WEIGHT = 5;
+
+/** Largest pseudo-count of a trained artifact cell (step 6). */
+export const ARTIFACT_PRIOR_MAX_WEIGHT = 50;
 
 /** Live samples beyond this are ignored so old data cannot dominate. */
 export const LIVE_SAMPLE_CAP = 200;
@@ -140,13 +150,25 @@ export function predictQuality(
   band: DifficultyBand,
   table: QualityTable,
 ): QualityPrediction {
-  const tierPrior = (candidate.tier && TIER_PRIORS[candidate.tier.toUpperCase()]) || UNKNOWN_TIER_PRIOR;
-  let num = tierPrior[band] * TIER_PRIOR_WEIGHT;
-  let den = TIER_PRIOR_WEIGHT;
+  let num: number;
+  let den: number;
   let samples = 0;
-  const sources = ["tier"];
+  const sources: string[] = [];
 
-  const evalEntry = table.priors.get(priorKey(candidate.modelId, taskType, band));
+  const cell = table.artifact?.cells.get(priorKey(candidate.modelId, taskType, band));
+  const cellWeight = cell ? Math.min(cell.n, ARTIFACT_PRIOR_MAX_WEIGHT) : 0;
+  if (cell && cellWeight > 0) {
+    num = cell.p * cellWeight;
+    den = cellWeight;
+    sources.push(`artifact:v${table.artifact!.version}`);
+  } else {
+    const tierPrior = (candidate.tier && TIER_PRIORS[candidate.tier.toUpperCase()]) || UNKNOWN_TIER_PRIOR;
+    num = tierPrior[band] * TIER_PRIOR_WEIGHT;
+    den = TIER_PRIOR_WEIGHT;
+    sources.push("tier");
+  }
+
+  const evalEntry = sources[0] === "tier" ? table.priors.get(priorKey(candidate.modelId, taskType, band)) : undefined;
   if (evalEntry && evalEntry.samples > 0 && Number.isFinite(evalEntry.passRate)) {
     num += evalEntry.passRate * evalEntry.samples;
     den += evalEntry.samples;
