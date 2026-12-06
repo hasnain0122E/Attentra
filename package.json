@@ -18,6 +18,8 @@
     "bandit:simulate": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/simulate-bandit.ts",
     "bandit:report": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/bandit-report.ts",
     "artifact:compare": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/artifact-compare.ts",
+    "estimates:output": "tsx scripts/output-estimates.ts",
+    "traffic:synthetic": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/synthetic-traffic.ts",
     "classifier:train": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/train-classifier.ts"
   },
   "dependencies": {

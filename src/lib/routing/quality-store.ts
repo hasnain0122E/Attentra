@@ -17,7 +17,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { IMPLICIT_QUALITY } from "@/lib/outcomes/signals";
+import { parseSyntheticFilter, SYNTHETIC_LIKE } from "@/lib/synthetic";
 
 import { loadQualityArtifact, qualityArtifactMode } from "./quality-artifact";
 
@@ -32,44 +32,16 @@ import {
 export const LIVE_WINDOW_DAYS = 30;
 export const CACHE_TTL_MS = 5 * 60_000;
 
-/** Non-errored outcome fields that decide the quality label. */
-export interface OutcomeRowSignals {
-  rating: number | null;
-  regenerated: boolean;
-  contentFiltered: boolean;
-  truncated: boolean;
-}
-
-/**
- * Ordered rules (first match wins), mirroring computeOutcomeQuality for
- * rows with errored = false. Each rule has its SQL condition and the TS
- * predicate it must agree with.
- */
-export const QUALITY_RULES: ReadonlyArray<{
-  sql: string;
-  test: (o: OutcomeRowSignals) => boolean;
-  value: number;
-}> = [
-  { sql: `"rating" = 1`, test: (o) => o.rating === 1, value: 1 },
-  { sql: `"rating" = -1`, test: (o) => o.rating === -1, value: 0 },
-  { sql: `"regenerated"`, test: (o) => o.regenerated, value: IMPLICIT_QUALITY.regenerated },
-  { sql: `"contentFiltered"`, test: (o) => o.contentFiltered, value: IMPLICIT_QUALITY.contentFiltered },
-  { sql: `"truncated"`, test: (o) => o.truncated, value: IMPLICIT_QUALITY.truncated },
-];
-
-export const QUALITY_ELSE = IMPLICIT_QUALITY.accepted;
-
-/** Evaluate QUALITY_RULES in TS (what the SQL CASE computes per row). */
-export function ruleQuality(o: OutcomeRowSignals): number {
-  for (const r of QUALITY_RULES) if (r.test(o)) return r.value;
-  return QUALITY_ELSE;
-}
-
-/** The SQL CASE expression built from QUALITY_RULES. */
-export const QUALITY_SQL_CASE =
-  "CASE " +
-  QUALITY_RULES.map((r) => `WHEN ${r.sql} THEN ${r.value}`).join(" ") +
-  ` ELSE ${QUALITY_ELSE} END`;
+// Quality label rules live in quality-sql.ts (shared with the bandit guard)
+// and are re-exported here for existing imports.
+export {
+  QUALITY_ELSE,
+  QUALITY_RULES,
+  QUALITY_SQL_CASE,
+  ruleQuality,
+  type OutcomeRowSignals,
+} from "./quality-sql";
+import { QUALITY_SQL_CASE } from "./quality-sql";
 
 /** Live aggregate query; $1 = window start. Static text, parameterized. */
 export const LIVE_QUALITY_SQL = `
@@ -165,6 +137,17 @@ export function rowsToQualityTable(
   return table;
 }
 
+/**
+ * Live evidence from synthetic traffic (step 9): ROUTING_LIVE_SYNTHETIC =
+ * include (default; the SQL is exactly as before) | exclude | only.
+ */
+export function withSyntheticFilter(sql: string, raw = process.env.ROUTING_LIVE_SYNTHETIC): string {
+  const mode = parseSyntheticFilter(raw?.trim().toLowerCase(), "include");
+  if (mode === "include") return sql;
+  const clause = `AND "requestId" ${mode === "exclude" ? "NOT LIKE" : "LIKE"} '${SYNTHETIC_LIKE}'`;
+  return sql.replace(/\n  GROUP BY/, `\n    ${clause}\n  GROUP BY`);
+}
+
 let cache: { at: number; table: QualityTable } | null = null;
 let warned = false;
 
@@ -178,8 +161,8 @@ export async function loadQualityTable(now: number = Date.now()): Promise<Qualit
       prisma.modelQualityPrior.findMany({
         select: { modelId: true, taskType: true, difficulty: true, samples: true, passRate: true },
       }),
-      prisma.$queryRawUnsafe<LiveRow[]>(LIVE_QUALITY_SQL, since),
-      prisma.$queryRawUnsafe<LiveBandRow[]>(LIVE_BAND_QUALITY_SQL, since),
+      prisma.$queryRawUnsafe<LiveRow[]>(withSyntheticFilter(LIVE_QUALITY_SQL), since),
+      prisma.$queryRawUnsafe<LiveBandRow[]>(withSyntheticFilter(LIVE_BAND_QUALITY_SQL), since),
     ]);
     const table = rowsToQualityTable(priorRows, liveRows, bandRows);
     // Step 6: trained prior, only when ROUTING_QUALITY_ARTIFACT=on.

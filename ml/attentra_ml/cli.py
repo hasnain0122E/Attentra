@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import db
-from .extract import build_frame, counts, fetch
+from .extract import SYNTHETIC_MODES, build_frame, counts, fetch, filter_synthetic
 from .export import ARTIFACT_NAME, build_payload, read_history, validate_payload, write_artifact
 from .train import MIN_BRIER_GAIN, MIN_TRAIN_ROWS, train_and_evaluate
 
@@ -27,7 +27,9 @@ REPORTS = Path(__file__).resolve().parents[1] / "reports"
 def _load(args):
     with db.connect(read_only=True) as conn:
         live, priors, models = fetch(conn, args.days)
+    live, split = filter_synthetic(live, getattr(args, "synthetic", "include"))
     df = build_frame(live, priors, models, args.evals or [])
+    df.attrs["liveSplit"] = split
     return df, models
 
 
@@ -181,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--dry-run", action="store_true", help="no database writes")
         p.add_argument("--days", type=int, default=90, help="live window in days (default 90)")
         p.add_argument("--evals", nargs="*", help="results.jsonl files or eval run folders")
+        p.add_argument("--synthetic", choices=SYNTHETIC_MODES, default="include",
+                       help="live rows from synthetic traffic (request ids syn_...): include (default), exclude, only")
         if name == "rollback":
             p.add_argument("--to", type=int, required=True, help="version to restore")
     args = ap.parse_args(argv)

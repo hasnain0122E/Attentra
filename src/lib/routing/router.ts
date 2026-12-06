@@ -66,6 +66,7 @@ import {
 } from "./quality";
 import { loadQualityTable } from "./quality-store";
 import { banditMode, hashSeed, runBandit, type BanditMode, type BanditResult } from "./bandit";
+import { banditGuardEnabled, loadGuardState, type GuardState } from "./bandit-guard";
 
 // ─────────────────────────────────────────────────────
 // TYPES
@@ -100,6 +101,21 @@ export interface RouterOptions {
 interface BanditOptions {
   mode: Exclude<BanditMode, "off">;
   table: QualityTable;
+  /** Drift guard state (mode "on" with the guard enabled). */
+  guard?: GuardState;
+}
+
+/**
+ * Run-only overrides for offline tools (synthetic traffic). Never set by
+ * the API: absent → environment configuration, exactly as before.
+ */
+export interface RoutingOverrides {
+  qualityMode?: QualityMode;
+  banditMode?: BanditMode;
+  /** Keep only these candidates (e.g. models that have eval results). */
+  candidateFilter?: (candidate: ModelCandidate) => boolean;
+  /** Guard state source; default loadGuardState() over real traffic. */
+  loadGuard?: () => Promise<GuardState>;
 }
 
 /** Quality predictor input for one pipeline run. */
@@ -121,6 +137,9 @@ export interface DatabaseRouterOptions {
    * that single registry model (no cross-model fallback).
    */
   model?: string;
+
+  /** Offline tools only (see RoutingOverrides). */
+  overrides?: RoutingOverrides;
 }
 
 /**
@@ -132,6 +151,9 @@ export interface RouteAndPersistOptions {
 
   /** Explicitly requested model (see DatabaseRouterOptions.model) */
   model?: string;
+
+  /** Offline tools only (see RoutingOverrides). */
+  overrides?: RoutingOverrides;
 }
 
 // ─────────────────────────────────────────────────────
@@ -179,7 +201,13 @@ function executeRoutingPipeline(
   // 4. Filter candidates with rejection tracking
   const { eligible, rejected } = filterCandidates(models, {
     taskType: analysis.taskType,
-    estimatedTotalTokens: analysis.tokenEstimate.totalTokens,
+    // Context fit uses the caller's full max_tokens when given (the model
+    // must hold the whole requested answer); the cost estimate is capped
+    // at the expected answer size instead.
+    estimatedTotalTokens:
+      request.maxTokens && request.maxTokens > 0
+        ? analysis.tokenEstimate.inputTokens + request.maxTokens
+        : analysis.tokenEstimate.totalTokens,
     requirePricing,
     ignoreCapabilities: explicit,
   });
@@ -218,8 +246,10 @@ function executeRoutingPipeline(
     bandit && !explicit && !bandit.table.unavailable
       ? runBanditStep(request, scored, analysis, policy.name, bandit)
       : undefined;
+  // A tripped drift guard (step 9) keeps the quality predictor's pick.
+  const guardTripped = bandit?.guard?.tripped === true;
   const selected =
-    banditPick && bandit?.mode === "on" ? banditPick.result.pick : phase4Selected;
+    banditPick && bandit?.mode === "on" && !guardTripped ? banditPick.result.pick : phase4Selected;
 
   // 8. Provider-diverse fallback ordering, then the optional projected-cost
   //    ceiling (ROUTING_MAX_FALLBACK_COST_MULTIPLIER; unset → no change)
@@ -250,8 +280,13 @@ function executeRoutingPipeline(
     explainDecision(decision) + describeFallbackCostFilter(costFilter, costCeiling);
   if (qualityPick) decision.reason += " " + qualityPick.sentence;
   if (banditPick) {
-    decision.bandit = banditPick.info;
+    decision.bandit = bandit?.guard ? { ...banditPick.info, guard: bandit.guard } : banditPick.info;
     decision.reason += " " + banditPick.sentence;
+    if (guardTripped) {
+      decision.reason +=
+        ` Bandit guard tripped (rolling quality ${bandit!.guard!.rollingMean ?? "n/a"} below the safety floor); ` +
+        `using the quality pick until ${bandit!.guard!.resumeAt}.`;
+    }
   }
 
   return {
@@ -328,8 +363,9 @@ export async function routeWithDatabase(
 
     // Operator exclusions (ROUTING_EXCLUDED_MODELS) apply to both automatic
     // and explicit selection; unset → no change.
+    const filter = options?.overrides?.candidateFilter;
     const candidates = applyRoutingExclusions(
-      loadResult.candidates,
+      filter ? loadResult.candidates.filter(filter) : loadResult.candidates,
       parseRoutingExclusions(process.env.ROUTING_EXCLUDED_MODELS)
     );
 
@@ -380,14 +416,20 @@ export async function routeWithDatabase(
     //    flagged and the pipeline then behaves as "off".
     //    The bandit (ROUTING_BANDIT_MODE, step 5) needs the same table, so
     //    it is loaded when either mode is not "off".
-    const mode = qualityMode();
-    const bMode = banditMode();
+    const mode = options?.overrides?.qualityMode ?? qualityMode();
+    const bMode = options?.overrides?.banditMode ?? banditMode();
     const table =
       mode !== "off" || bMode !== "off" ? await loadQualityTable() : undefined;
     const quality: QualityOptions | undefined =
       mode === "off" || !table ? undefined : { mode, table };
+    // Step 9: drift guard, only when the bandit may override (mode "on").
+    // The loader never throws; failure → not tripped.
+    const guard =
+      bMode === "on" && table && banditGuardEnabled()
+        ? await (options?.overrides?.loadGuard ?? loadGuardState)()
+        : undefined;
     const bandit: BanditOptions | undefined =
-      bMode === "off" || !table ? undefined : { mode: bMode, table };
+      bMode === "off" || !table ? undefined : { mode: bMode, table, ...(guard ? { guard } : {}) };
 
     // 5. Run pure routing pipeline
     return executeRoutingPipeline(

@@ -2,7 +2,10 @@
  * Attentra — Compare routing with the trained quality artifact off vs on
  * (step 8). Read-only: no database writes, no provider calls.
  *
- * Usage: npm run artifact:compare -- [--days 14] [--limit 500]
+ * Usage: npm run artifact:compare -- [--days 14] [--limit 500] [--synthetic include|exclude|only]
+ *
+ * Decisions from synthetic traffic (request ids "syn_", step 9) are
+ * excluded by default (production picks only); the split is always printed.
  *
  * Source 1: recent RoutingDecision rows that carry quality-predictor details
  * (band, bar and the scored candidates; written when ROUTING_QUALITY_MODE is
@@ -34,6 +37,7 @@ import { loadQualityArtifact } from "../src/lib/routing/quality-artifact";
 import { loadQualityTable } from "../src/lib/routing/quality-store";
 import { route } from "../src/lib/routing/router";
 import type { ModelCandidate } from "../src/lib/routing/types";
+import { parseSyntheticFilter, SYNTHETIC_REQUEST_PREFIX, type SyntheticFilter } from "../src/lib/synthetic";
 
 /** Below this many usable decisions, the eval prompts are replayed instead. */
 const MIN_DECISIONS = 20;
@@ -43,11 +47,24 @@ function arg(name: string): string | undefined {
   return i !== -1 ? process.argv[i + 1] : undefined;
 }
 
-async function fromDecisions(prisma: PrismaClient, days: number, limit: number, catalog: Map<string, ModelCandidate>) {
+async function fromDecisions(
+  prisma: PrismaClient,
+  days: number,
+  limit: number,
+  catalog: Map<string, ModelCandidate>,
+  synthetic: SyntheticFilter,
+) {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const [total, synth] = await Promise.all([
+    prisma.routingDecision.count({ where: { createdAt: { gte: since } } }),
+    prisma.routingDecision.count({ where: { createdAt: { gte: since }, requestId: { startsWith: SYNTHETIC_REQUEST_PREFIX } } }),
+  ]);
+  console.log(`Decisions in window: ${total - synth} real · ${synth} synthetic (using: ${synthetic})`);
+  const idFilter =
+    synthetic === "include" ? {} : synthetic === "only" ? { requestId: { startsWith: SYNTHETIC_REQUEST_PREFIX } } : { NOT: { requestId: { startsWith: SYNTHETIC_REQUEST_PREFIX } } };
   const rows = await prisma.routingDecision.findMany({
-    where: { createdAt: { gte: since } },
-    select: { taskType: true, candidateModels: true },
+    where: { createdAt: { gte: since }, ...idFilter },
+    select: { taskType: true, candidateModels: true, requestId: true },
     orderBy: { createdAt: "desc" },
     take: limit,
   });
@@ -94,7 +111,13 @@ async function main() {
     }
     console.log(`Artifact: quality-model v${artifact.version} (trained ${artifact.trainedAt}, ${artifact.cells.size} cells)`);
 
-    const { read, cases: decisionCases } = await fromDecisions(prisma, days, limit, catalog);
+    const { read, cases: decisionCases } = await fromDecisions(
+      prisma,
+      days,
+      limit,
+      catalog,
+      parseSyntheticFilter(arg("synthetic"), "exclude"),
+    );
     let cases = decisionCases;
     let source = `${decisionCases.length} of ${read} RoutingDecision rows from the last ${days} day(s)`;
     if (decisionCases.length < MIN_DECISIONS) {
