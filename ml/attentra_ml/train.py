@@ -43,7 +43,19 @@ def split(df: pd.DataFrame, val_share: float = VAL_SHARE) -> tuple[pd.DataFrame,
     ev = df[df["source"] == "eval"]
     if len(ev):
         is_val[ev.index] = ev["item_id"].astype(str).map(lambda s: _hash01(s) < val_share)
+    px = df[df["source"] == "proxy"]
+    if len(px):
+        # Proxy items keep the public dataset's own split (in the item id,
+        # "<run>:<source>:<split>:<key>"): validation/test rows are held out,
+        # so a model never trains on the dataset's held-out items, and two
+        # runs of the same items (e.g. judge- and code-graded) agree.
+        is_val[px.index] = px["item_id"].astype(str).map(proxy_held_out)
     return df[~is_val].copy(), df[is_val].copy()
+
+
+def proxy_held_out(item_id: str) -> bool:
+    parts = item_id.split(":")
+    return len(parts) >= 4 and parts[2] in ("validation", "test")
 
 
 # ── Baseline ───────────────────────────────────────
@@ -54,7 +66,7 @@ def _wmean(g: pd.DataFrame) -> float:
 
 def baseline_tables(train: pd.DataFrame) -> dict:
     """What the TS store would load from the training rows only."""
-    ev, lv = train[train["source"] == "eval"], train[train["source"] == "live"]
+    ev, lv = train[train["source"].isin(["eval", "proxy"])], train[train["source"] == "live"]
     t = {"eval": {}, "live": {}, "live_band": {}}
     for (m, task, band), g in ev.groupby(["model_id", "task_type", "band"]):
         t["eval"][(m, task, band)] = {"passRate": _wmean(g), "samples": float(g["weight"].sum())}

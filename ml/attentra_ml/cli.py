@@ -6,6 +6,12 @@
   rollback --to <v>    republish the payload of version v from a local report
 
 --dry-run: no database writes (reads still happen).
+--proxy include|exclude|only: rows imported from public datasets (results
+  lines with source "proxy:<name>"); default include for extract/train.
+  publish refuses any proxy row unless --allow-proxy is given.
+--offline: no database at all (no live or ModelQualityPrior rows; models
+  and tiers from the catalog snapshot in evals/proxy/model-map.json).
+  Only for extract/train.
 """
 
 from __future__ import annotations
@@ -17,19 +23,33 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import db
-from .extract import SYNTHETIC_MODES, build_frame, counts, fetch, filter_synthetic
+from .extract import PROXY_MODES, SYNTHETIC_MODES, build_frame, counts, fetch, filter_proxy, filter_synthetic
 from .export import ARTIFACT_NAME, build_payload, read_history, validate_payload, write_artifact
 from .train import MIN_BRIER_GAIN, MIN_TRAIN_ROWS, train_and_evaluate
 
 REPORTS = Path(__file__).resolve().parents[1] / "reports"
+MODEL_MAP = Path(__file__).resolve().parents[2] / "evals" / "proxy" / "model-map.json"
+
+
+def offline_models(path: Path = MODEL_MAP) -> dict[str, dict]:
+    """Models by id from the catalog snapshot (no database)."""
+    snap = json.loads(path.read_text(encoding="utf8"))["catalogSnapshot"]["models"]
+    return {m["modelId"]: {"id": m["modelId"], "provider": m["providerId"], "model_identifier": m["modelIdentifier"], "tier": m["tier"], "active": True} for m in snap}
 
 
 def _load(args):
-    with db.connect(read_only=True) as conn:
-        live, priors, models = fetch(conn, args.days)
+    if getattr(args, "offline", False):
+        live, priors, models = [], [], offline_models()
+    else:
+        with db.connect(read_only=True) as conn:
+            live, priors, models = fetch(conn, args.days)
     live, split = filter_synthetic(live, getattr(args, "synthetic", "include"))
     df = build_frame(live, priors, models, args.evals or [])
+    attrs = dict(df.attrs)
+    df = filter_proxy(df, getattr(args, "proxy", "include"))
+    df.attrs.update(attrs)
     df.attrs["liveSplit"] = split
+    df.attrs["proxyMode"] = getattr(args, "proxy", "include")
     return df, models
 
 
@@ -57,11 +77,41 @@ def render_report(c: dict, result, published: str, calibration: str, model_kind:
         row("Phase 4 baseline", result.baseline),
         row("Candidate", result.candidate),
         "",
+    ]
+    hard = band_metrics(result, "hard")
+    if hard:
+        lines += [
+            "Hard band only (held-out rows with band = hard):",
+            "",
+            "| Model | Brier | Log loss | AUC (label ≥ 0.75) | Held-out rows |",
+            "|---|---|---|---|---|",
+            row("Phase 4 baseline (hard)", hard["baseline"]),
+            row("Candidate (hard)", hard["candidate"]),
+            "",
+        ]
+    lines += [
         f"Gate (Brier ≥ {MIN_BRIER_GAIN:.0%} better, ≥ {MIN_TRAIN_ROWS} training rows): {'PASS' if result.passed else 'FAIL'}",
     ]
     lines += [f"- {r}" for r in result.reasons]
     lines += ["", f"Published: {published}", ""]
     return "\n".join(lines)
+
+
+def band_metrics(result, band: str) -> dict | None:
+    """Baseline vs candidate metrics on the held-out rows of one band."""
+    from .train import baseline_predict, baseline_tables, metrics
+
+    if result.model is None or not len(result.val):
+        return None
+    mask = (result.val["band"] == band).to_numpy()
+    if not mask.any():
+        return None
+    v = result.val[mask]
+    y, w = v["label"].to_numpy(), v["weight"].to_numpy()
+    return {
+        "baseline": metrics(y, baseline_predict(v, baseline_tables(result.train)), w),
+        "candidate": metrics(y, result.val_pred[mask], w),
+    }
 
 
 def cmd_extract(args) -> int:
@@ -72,8 +122,16 @@ def cmd_extract(args) -> int:
 
 def cmd_train(args, publish: bool = False) -> int:
     df, models = _load(args)
-    c = {**counts(df), "evalFiles": len(args.evals or [])}
+    c = {**counts(df), "evalFiles": len(args.evals or []), "proxyMode": df.attrs.get("proxyMode", "include")}
     print(f"Rows: {json.dumps(c)}")
+    proxy_rows = int((df["source"] == "proxy").sum()) if len(df) else 0
+    if publish and proxy_rows and not getattr(args, "allow_proxy", False):
+        print(
+            f"Refused: {proxy_rows} training row(s) come from proxy (public-dataset) results. "
+            "Publishing never uses proxy data unless --allow-proxy is given; use --proxy exclude to publish without them.",
+            file=sys.stderr,
+        )
+        return 1
     result = train_and_evaluate(df)
     out = _report_dir()
     payload, calibration = (None, "n/a")
@@ -89,6 +147,7 @@ def cmd_train(args, publish: bool = False) -> int:
         "candidateKind": result.model.kind if result.model else None,
         "calibration": calibration,
         "gate": {"passed": result.passed, "reasons": result.reasons},
+        "hardBand": band_metrics(result, "hard"),
         "gitSha": db.git_sha(),
         "featureVersion": 1,
     }
@@ -185,6 +244,12 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--evals", nargs="*", help="results.jsonl files or eval run folders")
         p.add_argument("--synthetic", choices=SYNTHETIC_MODES, default="include",
                        help="live rows from synthetic traffic (request ids syn_...): include (default), exclude, only")
+        p.add_argument("--proxy", choices=PROXY_MODES, default="include",
+                       help="rows from proxy (public-dataset) eval files: include (default), exclude, only")
+        if name in ("extract", "train"):
+            p.add_argument("--offline", action="store_true", help="no database: eval files only, catalog snapshot for models")
+        if name == "publish":
+            p.add_argument("--allow-proxy", action="store_true", help="allow proxy rows in a published artifact (refused by default)")
         if name == "rollback":
             p.add_argument("--to", type=int, required=True, help="version to restore")
     args = ap.parse_args(argv)

@@ -7,6 +7,8 @@
 
 import type { ComplexityLevel, RoutingTaskType } from "@/lib/routing/types";
 
+import type { EvalCheck } from "./checkers";
+
 export type EvalDifficulty = "easy" | "medium" | "hard";
 
 export const EVAL_DIFFICULTIES: readonly EvalDifficulty[] = ["easy", "medium", "hard"] as const;
@@ -30,6 +32,10 @@ export interface EvalItem {
   reference?: string;
   /** Optional output cap; defaults to the runner's default. */
   maxTokens?: number;
+  /** Optional code-graded check; such items skip the AI judge. */
+  check?: EvalCheck;
+  /** Optional origin of a seeded item (e.g. a public dataset row id). */
+  sourceId?: string;
 }
 
 /** A single model's answer to one item, before or after grading. */
@@ -61,6 +67,10 @@ export interface EvalResult {
   judgeInputTokens?: number;
   judgeOutputTokens?: number;
   judgeCostUsd?: number;
+  /** Origin of the line; "proxy:<name>" marks imported public-dataset data. */
+  source?: string;
+  /** Set when the score came from a code check instead of a judge. */
+  checkKind?: string;
 }
 
 /** Score at or above which an answer counts as "good". */

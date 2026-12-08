@@ -339,3 +339,75 @@ non-errored outcomes, real traffic only. If the mean of the last 50 (with at
 least 10) falls below bar − 0.10, the quality pick is used for 24 hours,
 after which a fresh window starts. The guard state is recorded in the
 decision's `bandit.guard`. Set `ROUTING_BANDIT_GUARD=off` to disable it.
+
+## Step 10: code-graded sets and the paid confirmation run
+
+**Checks.** An item may carry a `check`. Such items are graded by code
+(`src/lib/evals/checkers.ts`), not by the AI judge, so they cost no judge
+tokens. Items without `check` behave exactly as before. Kinds:
+
+| Kind | Passes when |
+|---|---|
+| `number` | the final number (`\boxed{}`, "Answer:", or the last number) is within `tolerance` |
+| `choice` | the final multiple-choice letter matches |
+| `exact` | normalized text (case, whitespace, punctuation) matches the answer or an alias |
+| `regex` | every `must` pattern matches and no `mustNot` pattern does |
+| `json` | the answer (or one fenced block) is JSON valid against an in-house schema subset (type, required, properties, additionalProperties, items, enum, minItems/maxItems, pattern, minimum/maximum) |
+| `extraction` | a JSON object whose fields equal the expected values (normalized) |
+| `constraints` | word/sentence limits, exact bullet count, required and forbidden terms, required ending |
+| `code_tests` | the JavaScript function passes the unit tests in the sandbox |
+
+Scores stay on the 1–5 scale: pass = 5, fail = 1. If part of an
+`extraction`, `constraints` or `code_tests` check is wrong, the score is
+1 + 3 × (fraction correct), which always stays below the pass score 4.
+
+**code_tests sandbox** (`src/lib/evals/code-sandbox.ts`): it runs in a
+separate Node child process started with `--permission` (no file system,
+child processes, workers or addons), `--max-old-space-size=64`, an empty
+environment and a hard kill. The code runs in a `node:vm` context with a
+null-prototype global. No host objects are passed in, and string code
+generation and WebAssembly are disabled, so the code has no `require`,
+`process`, `fetch`, `eval` or `new Function`. There is a 2 s timeout. Node's
+permission model blocks network access only from Node 25 on. On Node 24
+(this repository's Windows machine) the code is therefore marked "needs
+manual review" unless `EVAL_CODE_SANDBOX=vm` accepts vm-only network
+isolation. `EVAL_CODE_SANDBOX=off` always refuses.
+
+**`checkable.jsonl`** has 168 items (`chk-<task>-<band>-NN`): 160 written
+for Attentra, 20 per task type (4 easy, 6 medium and 10 hard), plus 8 hard
+items seeded from MATH and MMLU-Pro. They include exact arithmetic, date
+and unit arithmetic, code with edge cases (empty input, surrogate pairs,
+quoted CSV), strict nested JSON, extraction with distractors, writing
+under several constraints at once, length-limited summaries with required
+facts, and translations with required glossary terms. Every numeric answer
+was computed by a script. Every code item's tests were run against a
+reference solution, and a wrong solution was checked to fail. Items seeded
+from public benchmark questions (through SPROUT) keep `source_id`; they are
+listed in `evals/proxy/README.md`.
+
+**Paid runs stay off.** `eval:routing` on `checkable.jsonl` or
+`confirm-40.jsonl` only prints the dry-run plan and cost estimate (exit 0)
+unless `--paid` or `EVAL_ALLOW_PAID=1` is given. Behaviour on
+`prompts.jsonl` is unchanged. When the database is unreachable, the
+dry-run of these two sets falls back to the catalog snapshot in
+`evals/proxy/model-map.json` and says so.
+
+**`confirm-40.jsonl` / `npm run eval:confirm`** has 40 items, 5 per task
+type (32 hard, 8 medium). 34 are code-graded items from `checkable.jsonl`.
+The other 6 are hard items from `prompts.jsonl` that a cheap model already
+failed in an earlier run (anal-hard-01, code-hard-01, gen-hard-01,
+sum-hard-01, trans-hard-01, write-hard-01), and only these 6 need the
+judge. `npm run eval:confirm` prints the cost per model and in total for
+every routable model, Gemini included. `npm run eval:confirm -- --paid`
+runs it for real.
+
+What it is for: confirming on today's real models that the offline proxy
+results hold:
+1. the LIGHT tier fails clearly more often than MID/HEAVY on the hard items;
+2. the hard items where LIGHT fails and HEAVY passes are the same kind of
+   items the proxy data showed (multi-step math, strict formats, constraints);
+3. the bandit's offline gain over balanced, if any, does not come from the
+   stand-in mappings (re-run `bandit:simulate` on the confirm run and
+   compare with the proxy run);
+4. code grading agrees with the judge on the 6 judge-graded items' tier
+   ordering, and Gemini failures are still served by fallback.

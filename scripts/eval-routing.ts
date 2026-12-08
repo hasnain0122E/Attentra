@@ -38,6 +38,13 @@
  *                        paying for every attempt. Off by default.
  *   --dry-run            Validate dataset, print the plan and an approximate
  *                        cost range; call no provider
+ *   --paid               Required (or EVAL_ALLOW_PAID=1) to really run the
+ *                        code-graded sets evals/routing/checkable.jsonl and
+ *                        confirm-40.jsonl; without it they only dry-run
+ *
+ * Items with a `check` field are graded by code (src/lib/evals/checkers.ts)
+ * instead of the AI judge. Results files whose lines carry a "proxy:" source
+ * (imported public data, npm run proxy:import) are never saved (--save).
  *
  * Output: reports/evals/<runId>/results.jsonl and summary.md
  *
@@ -74,6 +81,8 @@ import {
   type EvalItem,
   type EvalResult,
 } from "../src/lib/evals";
+import { runCheck, isProxyLine } from "../src/lib/evals";
+import { runCodeTests } from "../src/lib/evals/code-sandbox";
 import { createDefaultProviderRegistry } from "../src/lib/execution/provider-registry";
 import { loadRoutingCandidates } from "../src/lib/routing/database";
 import { route } from "../src/lib/routing/router";
@@ -161,6 +170,30 @@ async function tableFromDatabase(): Promise<QualityTable> {
   }
 }
 
+/** Code-graded sets: real runs need --paid or EVAL_ALLOW_PAID=1. */
+const PAID_GUARDED = new Set(["checkable.jsonl", "confirm-40.jsonl"]);
+
+/**
+ * Offline catalog for dry-runs of the guarded sets when the database is
+ * unreachable: the snapshot in evals/proxy/model-map.json (labelled).
+ */
+function snapshotCandidates(): ModelCandidate[] {
+  const map = JSON.parse(readFileSync("evals/proxy/model-map.json", "utf8")) as {
+    catalogSnapshot: { models: Array<{ modelId: string; modelIdentifier: string; providerId: string; tier: string; inputPricePer1k: number; outputPricePer1k: number }> };
+  };
+  return map.catalogSnapshot.models.map((m) => ({
+    modelId: m.modelId,
+    providerId: m.providerId,
+    modelIdentifier: m.modelIdentifier,
+    displayName: m.modelIdentifier,
+    capabilities: [],
+    inputPricePer1k: m.inputPricePer1k,
+    outputPricePer1k: m.outputPricePer1k,
+    active: true,
+    tier: m.tier,
+  })) as unknown as ModelCandidate[];
+}
+
 // ── Main ───────────────────────────────────────────
 
 async function main() {
@@ -186,7 +219,20 @@ async function main() {
   console.log(`Dataset: ${parsed.items.length} items (${items.length} selected)`);
   console.log("Coverage:", datasetCoverage(items));
 
-  const load = await loadRoutingCandidates();
+  const guarded = PAID_GUARDED.has(path.basename(datasetPath));
+  const paid = flag("paid") || process.env.EVAL_ALLOW_PAID === "1";
+  const dryRun = flag("dry-run") || (guarded && !paid);
+  if (guarded && !paid) {
+    console.log(`${path.basename(datasetPath)} is a paid set: printing the dry-run plan only. Pass --paid (or EVAL_ALLOW_PAID=1) to run it.`);
+  }
+  const checked = items.filter((i) => i.check).length;
+  if (checked) console.log(`Code-graded items (no judge): ${checked}`);
+
+  let load = await loadRoutingCandidates();
+  if (load.error && guarded && dryRun) {
+    console.log(`Database unavailable (${load.error.trim().split("\n").pop()!.trim().slice(0, 120)}); using the catalog snapshot in evals/proxy/model-map.json for the estimate.`);
+    load = { ...load, error: undefined, candidates: snapshotCandidates() } as typeof load;
+  }
   if (load.error) throw new Error(`Could not load candidates: ${load.error}`);
 
   const modelFilter = arg("models")?.split(",").map((m) => m.trim());
@@ -230,6 +276,9 @@ async function main() {
     }
     console.log(`Resuming with ${done.size} finished results`);
   }
+  if (flag("save") && [...done.values()].some(isProxyLine)) {
+    throw new Error(`Refusing --save: ${resultsPath} contains proxy (imported public-dataset) lines. Proxy data never writes ModelQualityPrior.`);
+  }
 
   const jobs = items
     .flatMap((item) => models.map((model) => ({ item, model })))
@@ -238,7 +287,7 @@ async function main() {
   const planCount = (p: string) => jobs.filter((j) => j.plan === p).length;
   console.log(`Planned: ${planCount("answer")} new answers · ${planCount("rerun")} re-runs · ${planCount("grade")} grade-only`);
 
-  if (flag("dry-run")) {
+  if (dryRun) {
     for (const j of jobs.filter((j) => j.plan === "rerun")) {
       const prev = done.get(`${j.item.id}|${j.model.modelId}`)!;
       console.log(
@@ -246,18 +295,35 @@ async function main() {
           `(was ${prev.errorCode}, ${prev.outputTokens ?? "?"} output tokens; new budget ${retryBudget(j.item.maxTokens ?? DEFAULT_MAX_TOKENS)})`,
       );
     }
-    const est = estimateJobsCost(
-      jobs.map((j) => ({
+    const toEstimate = (subset: typeof jobs) =>
+      subset.map((j) => ({
         item: j.item,
         model: j.model,
         answer: j.plan !== "grade",
         startTokens: j.plan === "rerun" ? retryBudget(j.item.maxTokens ?? DEFAULT_MAX_TOKENS) : undefined,
-      })),
-      DEFAULT_MAX_TOKENS,
-      noJudge ? undefined : judge,
-      noJudge ? undefined : crossJudge,
-    );
+      }));
+    const judged = jobs.filter((j) => !j.item.check);
+    const codeGraded = jobs.filter((j) => j.item.check);
+    const estJudged = estimateJobsCost(toEstimate(judged), DEFAULT_MAX_TOKENS, noJudge ? undefined : judge, noJudge ? undefined : crossJudge);
+    // Code-graded items never call a judge.
+    const estChecked = estimateJobsCost(toEstimate(codeGraded), DEFAULT_MAX_TOKENS);
+    const addRange = (a: { low: number; high: number }, b: { low: number; high: number }) => ({ low: a.low + b.low, high: a.high + b.high });
+    const est = codeGraded.length
+      ? {
+          answers: addRange(estJudged.answers, estChecked.answers),
+          retries: addRange(estJudged.retries, estChecked.retries),
+          judges: estJudged.judges,
+          total: addRange(estJudged.total, estChecked.total),
+        }
+      : estJudged;
     const u = (n: number) => `$${n.toFixed(4)}`;
+    if (guarded || flag("per-model-cost")) {
+      console.log("Estimated answer cost per model (judges excluded):");
+      for (const m of models) {
+        const e = estimateJobsCost(toEstimate(jobs.filter((j) => j.model.modelId === m.modelId)), DEFAULT_MAX_TOKENS);
+        console.log(`  ${m.modelIdentifier.padEnd(28)} ${m.providerId.padEnd(10)} ${u(e.answers.low)}–${u(e.total.high)}`);
+      }
+    }
     console.log(
       `Estimated cost (approximate; output 25–100% of max_tokens, judges ≈1.5× an answer; ` +
         `retries: none at the low end, every answer retried at the larger budget at the high end):\n` +
@@ -266,6 +332,7 @@ async function main() {
     );
     return;
   }
+  if (guarded && !paid) throw new Error("unreachable: paid set without --paid");
   if (!noJudge && !judge) throw new Error("No judge model available; pass --judge or --no-judge");
   mkdirSync(outDir, { recursive: true });
 
@@ -287,6 +354,19 @@ async function main() {
   const warnedUnparsed = new Set<string>();
 
   async function grade(item: EvalItem, r: EvalResult): Promise<void> {
+    if (item.check) {
+      // Code-graded: no judge call, no judge cost.
+      if (!r.success || !r.answer) return;
+      const c = runCheck(item.check, r.answer, { codeRunner: runCodeTests });
+      if (c.needsReview) {
+        r.judgeReason = c.reason;
+        return;
+      }
+      r.score = c.score;
+      r.judgeReason = `check:${item.check.kind}: ${c.reason}`;
+      r.checkKind = item.check.kind;
+      return;
+    }
     if (!judge || !r.success || !r.answer) return;
     const scores: Record<string, number> = {};
     const reasons: string[] = [];
