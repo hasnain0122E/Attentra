@@ -5,9 +5,10 @@
  *
  * Replays an existing eval run: each round draws an item, lets a policy
  * pick one of the models that answered it, and reads the real judge score
- * and cost from the results. The bandit receives the reward as live
- * evidence; failed answers give no quality evidence (as in production)
- * but still count as a miss for pass rate and cost.
+ * and cost from the results. The bandit and the "quality" policy receive
+ * the reward of their own picks as live evidence ("quality_static" does
+ * not); failed answers give no quality evidence (as in production) but
+ * still count as a miss for pass rate and cost.
  *
  * Regret per round is measured against the oracle (cheapest passing
  * model) on the bandit's own utility scale:
@@ -32,6 +33,7 @@ import {
   qualityBar,
   selectByQuality,
   type DifficultyBand,
+  type LiveSettings,
   type QualityLiveEntry,
   type QualityPrediction,
   type QualityTable,
@@ -55,7 +57,12 @@ export interface SimResult {
 
 export const SIM_PASS_SCORE = 4;
 
-export type SimPolicy = "bandit" | "quality" | "cheapest" | "oracle";
+/**
+ * "quality": the Phase 4 predictor learning from its own picks (live
+ * evidence, as in production). "quality_static": the same predictor on
+ * static priors only (the pre-Phase 11 simulator baseline).
+ */
+export type SimPolicy = "bandit" | "quality" | "quality_static" | "cheapest" | "oracle";
 
 export interface SimSummary {
   policy: SimPolicy;
@@ -87,6 +94,8 @@ export interface SimOptions {
   guard?: boolean;
   /** Simulated milliseconds per round for the guard clock. */
   roundMs?: number;
+  /** How fast live evidence counts (default: production constants). */
+  liveSettings?: LiveSettings;
 }
 
 interface Item {
@@ -143,7 +152,11 @@ export function simulate(results: SimResult[], policy: SimPolicy, opts: SimOptio
   const items = groupItems(results);
   const policyName = opts.policyName ?? "balanced";
   const lambda = 0.3;
-  const table: QualityTable = { ...emptyQualityTable(), priors: opts.priors ?? new Map() };
+  const table: QualityTable = {
+    ...emptyQualityTable(),
+    priors: opts.priors ?? new Map(),
+    ...(opts.liveSettings ? { liveSettings: opts.liveSettings } : {}),
+  };
   const draw = mulberry32(opts.seed);
   const bar = qualityBar(policyName, undefined);
 
@@ -185,7 +198,7 @@ export function simulate(results: SimResult[], policy: SimPolicy, opts: SimOptio
       chosen = oracle;
     } else if (policy === "cheapest") {
       chosen = [...item.results].sort((a, b) => (a.costUsd ?? 0) - (b.costUsd ?? 0) || a.modelId.localeCompare(b.modelId))[0];
-    } else if (policy === "quality") {
+    } else if (policy === "quality" || policy === "quality_static") {
       chosen = byModel.get(qualityPick(scored, item))!;
     } else {
       const res = runBandit({
@@ -219,12 +232,13 @@ export function simulate(results: SimResult[], policy: SimPolicy, opts: SimOptio
       if (opts.guard && overriding && chosen.success && chosen.score !== undefined) {
         guardSamples.push({ at: now, quality: quality(chosen), bar });
       }
-      // Only produced answers are evidence.
-      if (chosen.success && chosen.score !== undefined) {
-        const q = quality(chosen);
-        addLive(table.live, liveKey(chosen.modelId, item.task), q);
-        addLive(table.liveBand, priorKey(chosen.modelId, item.task, item.difficulty), q);
-      }
+    }
+    // Live evidence from the policy's own picks (bandit and quality); only
+    // produced answers are evidence, as in production.
+    if ((policy === "bandit" || policy === "quality") && chosen.success && chosen.score !== undefined) {
+      const q = quality(chosen);
+      addLive(table.live, liveKey(chosen.modelId, item.task), q);
+      addLive(table.liveBand, priorKey(chosen.modelId, item.task, item.difficulty), q);
     }
 
     picks++;

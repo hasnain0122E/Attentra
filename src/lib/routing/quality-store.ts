@@ -23,6 +23,7 @@ import { loadQualityArtifact, qualityArtifactMode } from "./quality-artifact";
 
 import {
   emptyQualityTable,
+  liveSettingsFromEnv,
   liveKey,
   priorKey,
   type DifficultyBand,
@@ -165,6 +166,9 @@ export async function loadQualityTable(now: number = Date.now()): Promise<Qualit
       prisma.$queryRawUnsafe<LiveBandRow[]>(withSyntheticFilter(LIVE_BAND_QUALITY_SQL), since),
     ]);
     const table = rowsToQualityTable(priorRows, liveRows, bandRows);
+    // Phase 11: opt-in live-evidence speed; unset → today's constants.
+    const liveSettings = liveSettingsFromEnv();
+    if (liveSettings) table.liveSettings = liveSettings;
     // Step 6: trained prior, only when ROUTING_QUALITY_ARTIFACT=on.
     // loadQualityArtifact never throws; null leaves today's logic.
     if (qualityArtifactMode() === "on") {

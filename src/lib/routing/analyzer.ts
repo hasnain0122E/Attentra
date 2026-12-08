@@ -17,7 +17,8 @@
  * - Default to GENERAL when no strong signal is detected
  */
 
-import { difficultyBand } from "./quality";
+import { difficultyMode, difficultyV2, DIFFICULTY_WEIGHTS, type DifficultyInfo, type DifficultyMode } from "./difficulty";
+import { difficultyBand, type DifficultyBand } from "./quality";
 import type { RoutingTaskType, TokenEstimate } from "./types";
 import { classifyComplexity } from "./complexity";
 import type { ComplexityResult } from "./types";
@@ -189,6 +190,20 @@ export interface RequestAnalysis {
 
   /** Number of messages in the request */
   messageCount: number;
+
+  /**
+   * Difficulty scorer v2 (ROUTING_DIFFICULTY_MODE shadow/on only). Absent
+   * when off, so the analysis is exactly as before.
+   */
+  difficulty?: DifficultyInfo & {
+    /** Band routing uses: v2 in "on" (unless a classifier hint is given), else today's. */
+    band: DifficultyBand;
+  };
+}
+
+export interface AnalyzeOptions {
+  /** Overrides ROUTING_DIFFICULTY_MODE (offline tools and tests). */
+  difficultyMode?: DifficultyMode;
 }
 
 /**
@@ -209,7 +224,8 @@ export function analyzeRequest(
   messages: Array<{ role: string; content: string }>,
   taskHint?: RoutingTaskType,
   maxTokens?: number,
-  difficultyHint?: number
+  difficultyHint?: number,
+  options?: AnalyzeOptions
 ): RequestAnalysis {
   const text = extractFullText(messages);
   const totalCharacters = text.length;
@@ -228,12 +244,31 @@ export function analyzeRequest(
     difficultyHint
   );
 
+  // 2b. Difficulty scorer v2 (ROUTING_DIFFICULTY_MODE; off by default →
+  //     not computed). In "on" its band is used, unless the embedding
+  //     classifier supplied a difficulty, which keeps priority.
+  const mode = options?.difficultyMode ?? difficultyMode();
+  const legacyBand = difficultyBand({ complexity });
+  let difficulty: RequestAnalysis["difficulty"];
+  if (mode !== "off") {
+    const v2 = difficultyV2(text);
+    const useV2 = mode === "on" && difficultyHint === undefined;
+    difficulty = {
+      mode,
+      legacyBand,
+      v2Score: v2.score,
+      v2Band: v2.band,
+      version: DIFFICULTY_WEIGHTS.version,
+      band: useV2 ? v2.band : legacyBand,
+    };
+  }
+
   // 3. Token estimation: input characters / 4; output from the per task ×
   //    difficulty table, capped by the caller's maxTokens. Complexity above
   //    uses the caller's maxTokens only, never this estimate.
   const tokenEstimate = estimateTokens(totalCharacters, maxTokens, {
     taskType,
-    band: difficultyBand({ complexity }),
+    band: difficulty?.band ?? legacyBand,
   });
 
   return {
@@ -242,5 +277,6 @@ export function analyzeRequest(
     tokenEstimate,
     totalCharacters,
     messageCount,
+    ...(difficulty ? { difficulty } : {}),
   };
 }
