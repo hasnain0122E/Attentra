@@ -3,6 +3,7 @@
  * (step 8). Read-only: no database writes, no provider calls.
  *
  * Usage: npm run artifact:compare -- [--days 14] [--limit 500] [--synthetic include|exclude|only]
+ *          [--results <results.jsonl>[,<more>] [--proxy include|exclude|only]]
  *
  * Decisions from synthetic traffic (request ids "syn_", step 9) are
  * excluded by default (production picks only); the split is always printed.
@@ -14,6 +15,11 @@
  * evals/routing/prompts.jsonl, run through the analyzer and router in
  * process (balanced policy), then re-scored the same way.
  *
+ * Source 3 (--results): the items of eval results files, one case per item
+ * with the models that answered it (cost = the answer's cost). Proxy lines
+ * imported from public datasets (source "proxy:<name>") are excluded by
+ * default; --proxy include|only keeps them. The source split is printed.
+ *
  * The artifact is the live RoutingArtifact row "quality-model", injected
  * into the quality table directly (not via ROUTING_QUALITY_ARTIFACT).
  */
@@ -22,7 +28,7 @@ import { readFileSync } from "fs";
 
 import { PrismaClient } from "@prisma/client";
 
-import { parseEvalDataset } from "../src/lib/evals";
+import { filterBySource, parseEvalDataset, parseProxyFilter, sourceCounts } from "../src/lib/evals";
 import {
   compareCase,
   compareTables,
@@ -95,6 +101,45 @@ function fromEvalPrompts(models: ModelCandidate[], limit: number): CompareCase[]
   return cases;
 }
 
+interface ResultLine {
+  itemId: string;
+  task: string;
+  difficulty: "easy" | "medium" | "hard";
+  modelId: string;
+  modelIdentifier?: string;
+  providerId?: string;
+  tier?: string;
+  costUsd?: number;
+  source?: string;
+}
+
+function fromResults(files: string[], catalog: Map<string, ModelCandidate>, limit: number): { cases: CompareCase[]; label: string } {
+  const all = files.flatMap((f) =>
+    readFileSync(f, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as ResultLine),
+  );
+  const mode = parseProxyFilter(arg("proxy"), "exclude");
+  const lines = filterBySource(all, mode);
+  console.log(`Result lines by source: ${JSON.stringify(sourceCounts(all))} (using: --proxy ${mode}, ${lines.length} lines)`);
+  const byItem = new Map<string, ResultLine[]>();
+  for (const r of lines) byItem.set(r.itemId, [...(byItem.get(r.itemId) ?? []), r]);
+  const cases: CompareCase[] = [...byItem.values()].slice(0, limit).map((rs) => ({
+    taskType: rs[0].task,
+    band: rs[0].difficulty,
+    bar: qualityBar("balanced"),
+    candidates: rs.map((r) => ({
+      modelId: r.modelId,
+      providerId: r.providerId ?? catalog.get(r.modelId)?.providerId ?? "unknown",
+      modelIdentifier: r.modelIdentifier ?? catalog.get(r.modelId)?.modelIdentifier ?? r.modelId,
+      tier: r.tier ?? catalog.get(r.modelId)?.tier ?? null,
+      projectedCost: r.costUsd ?? 0,
+    })),
+  }));
+  return { cases, label: `${cases.length} items from ${files.length} results file(s), --proxy ${mode}` };
+}
+
 async function main() {
   const days = Number(arg("days") ?? 14);
   const limit = Number(arg("limit") ?? 500);
@@ -110,6 +155,14 @@ async function main() {
       return;
     }
     console.log(`Artifact: quality-model v${artifact.version} (trained ${artifact.trainedAt}, ${artifact.cells.size} cells)`);
+
+    const resultFiles = arg("results")?.split(",").filter(Boolean);
+    if (resultFiles?.length) {
+      const { cases, label } = fromResults(resultFiles, catalog, limit);
+      const { off, on } = compareTables(base, artifact);
+      console.log(renderCompare(summarize(cases.map((c) => compareCase(c, off, on))), label));
+      return;
+    }
 
     const { read, cases: decisionCases } = await fromDecisions(
       prisma,

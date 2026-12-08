@@ -17,3 +17,6 @@ ml/.venv/
 ml/reports/
 __pycache__/
 .pytest_cache/
+
+# Downloaded public datasets (untrusted, never committed)
+data/external/

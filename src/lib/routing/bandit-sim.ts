@@ -13,9 +13,17 @@
  * model) on the bandit's own utility scale:
  *   u = quality − λ · cost / maxCostOfItem, quality = (score − 1) / 4,
  *   a failed answer has quality 0.
+ *
+ * Drift guard (step 10, optional, on by default in the CLI): the real
+ * guard rule (evaluateGuard from bandit-guard-core.ts) watches rounds where
+ * the bandit's pick differs from the quality predictor's pick. Each round
+ * is GUARD_ROUND_MS of simulated time, so the 24 h cool-down lasts
+ * GUARD_COOLDOWN_MS / GUARD_ROUND_MS rounds. While tripped, the round uses
+ * the quality predictor's pick.
  */
 
 import { runBandit, mulberry32 } from "./bandit";
+import { evaluateGuard, type GuardSample } from "./bandit-guard-core";
 import {
   emptyQualityTable,
   liveKey,
@@ -38,6 +46,8 @@ export interface SimResult {
   modelId: string;
   modelIdentifier?: string;
   providerId?: string;
+  /** Model tier (LIGHT/MID/HEAVY) when the line carries it (proxy runs). */
+  tier?: string;
   success: boolean;
   score?: number;
   costUsd?: number;
@@ -55,7 +65,16 @@ export interface SimSummary {
   costPerGoodAnswer: number | null;
   /** Cumulative regret vs the oracle at 10%, 50% and 100% of rounds. */
   regret: { at10: number; at50: number; at100: number };
+  /** Bandit only: share of rounds where it explored (pick ≠ greedy). */
+  explorationRate?: number;
+  /** Bandit only: share of rounds where its pick ≠ the quality predictor's. */
+  overrideRate?: number;
+  /** Bandit with guard: trips, and rounds served by the quality pick while tripped. */
+  guard?: { trips: number; trippedRounds: number };
 }
+
+/** Simulated time per round for the guard (one request per minute). */
+export const GUARD_ROUND_MS = 60_000;
 
 export interface SimOptions {
   rounds: number;
@@ -64,6 +83,10 @@ export interface SimOptions {
   /** Static eval priors for the quality baseline and the bandit's prior. */
   priors?: QualityTable["priors"];
   maxExplore?: number;
+  /** Apply the drift guard to the bandit (default false here; the CLI defaults on). */
+  guard?: boolean;
+  /** Simulated milliseconds per round for the guard clock. */
+  roundMs?: number;
 }
 
 interface Item {
@@ -96,6 +119,7 @@ function toScored(results: SimResult[]): ModelScore[] {
       modelIdentifier: r.modelIdentifier ?? r.modelId,
       displayName: r.modelIdentifier ?? r.modelId,
       capabilities: [],
+      ...(r.tier ? { tier: r.tier } : {}),
       inputPricePer1k: 0,
       outputPricePer1k: 0,
       active: true,
@@ -130,6 +154,19 @@ export function simulate(results: SimResult[], policy: SimPolicy, opts: SimOptio
   const checkpoints = { at10: 0, at50: 0, at100: 0 };
   const c10 = Math.max(1, Math.round(opts.rounds * 0.1));
   const c50 = Math.max(1, Math.round(opts.rounds * 0.5));
+  let explored = 0;
+  let overrides = 0;
+  const guardSamples: GuardSample[] = [];
+  const roundMs = opts.roundMs ?? GUARD_ROUND_MS;
+  let trips = 0;
+  let trippedRounds = 0;
+  let lastTrip: string | undefined;
+  const qualityPick = (scored: ModelScore[], item: Item) => {
+    const preds = new Map<string, QualityPrediction>(
+      scored.map((s) => [s.candidate.modelId, predictQuality(s.candidate, item.task, item.difficulty, table)]),
+    );
+    return selectByQuality(scored, preds, bar).selected.candidate.modelId;
+  };
 
   if (items.length === 0) {
     return { policy, rounds: 0, passRate: 0, meanCostUsd: 0, costPerGoodAnswer: null, regret: checkpoints };
@@ -149,10 +186,7 @@ export function simulate(results: SimResult[], policy: SimPolicy, opts: SimOptio
     } else if (policy === "cheapest") {
       chosen = [...item.results].sort((a, b) => (a.costUsd ?? 0) - (b.costUsd ?? 0) || a.modelId.localeCompare(b.modelId))[0];
     } else if (policy === "quality") {
-      const preds = new Map<string, QualityPrediction>(
-        scored.map((s) => [s.candidate.modelId, predictQuality(s.candidate, item.task, item.difficulty, table)]),
-      );
-      chosen = byModel.get(selectByQuality(scored, preds, bar).selected.candidate.modelId)!;
+      chosen = byModel.get(qualityPick(scored, item))!;
     } else {
       const res = runBandit({
         scored,
@@ -164,7 +198,27 @@ export function simulate(results: SimResult[], policy: SimPolicy, opts: SimOptio
         costWeight: lambda,
         maxExplore: opts.maxExplore,
       });
-      chosen = byModel.get(res.pick.candidate.modelId)!;
+      const qPick = qualityPick(scored, item);
+      const banditPick = res.pick.candidate.modelId;
+      const now = new Date(round * roundMs);
+      let tripped = false;
+      if (opts.guard) {
+        const state = evaluateGuard(guardSamples, now);
+        tripped = state.tripped;
+        if (state.lastTripAt && state.lastTripAt !== lastTrip) {
+          trips++;
+          lastTrip = state.lastTripAt;
+        }
+      }
+      if (tripped) trippedRounds++;
+      const overriding = !tripped && banditPick !== qPick;
+      if (res.explored && !tripped) explored++;
+      if (overriding) overrides++;
+      chosen = byModel.get(tripped ? qPick : banditPick)!;
+      // The guard watches overrides with a produced answer (errors excluded).
+      if (opts.guard && overriding && chosen.success && chosen.score !== undefined) {
+        guardSamples.push({ at: now, quality: quality(chosen), bar });
+      }
       // Only produced answers are evidence.
       if (chosen.success && chosen.score !== undefined) {
         const q = quality(chosen);
@@ -190,6 +244,13 @@ export function simulate(results: SimResult[], policy: SimPolicy, opts: SimOptio
     meanCostUsd: cost / picks,
     costPerGoodAnswer: good ? cost / good : null,
     regret: { at10: r4(checkpoints.at10), at50: r4(checkpoints.at50), at100: r4(checkpoints.at100) },
+    ...(policy === "bandit"
+      ? {
+          explorationRate: r4(explored / picks),
+          overrideRate: r4(overrides / picks),
+          ...(opts.guard ? { guard: { trips, trippedRounds } } : {}),
+        }
+      : {}),
   };
 }
 

@@ -4,6 +4,7 @@
 
 import { ROUTING_TASK_TYPES, type RoutingTaskType } from "@/lib/routing/types";
 
+import { validateCheck, type EvalCheck } from "./checkers";
 import { EVAL_DIFFICULTIES, type EvalDifficulty, type EvalItem } from "./types";
 
 export interface DatasetParseResult {
@@ -45,6 +46,10 @@ export function parseEvalDataset(jsonl: string): DatasetParseResult {
       return void errors.push(`${where} (${id}): reference must be a string`);
     if (obj.max_tokens != null && (typeof obj.max_tokens !== "number" || obj.max_tokens <= 0))
       return void errors.push(`${where} (${id}): max_tokens must be a positive number`);
+    if (obj.check != null) {
+      const bad = validateCheck(obj.check);
+      if (bad) return void errors.push(`${where} (${id}): ${bad}`);
+    }
 
     seen.add(id);
     items.push({
@@ -55,6 +60,8 @@ export function parseEvalDataset(jsonl: string): DatasetParseResult {
       rubric: obj.rubric,
       ...(typeof obj.reference === "string" && { reference: obj.reference }),
       ...(typeof obj.max_tokens === "number" && { maxTokens: obj.max_tokens }),
+      ...(obj.check != null && { check: obj.check as EvalCheck }),
+      ...(typeof obj.source_id === "string" && { sourceId: obj.source_id }),
     });
   });
 

@@ -24,3 +24,7 @@ export type { FailureSummaryRow, JobPlan } from "./truncation";
 export type { EvalCostEstimate, PricedModel } from "./estimate";
 export type { PolicyOutcome, QualityCell } from "./aggregate";
 export { renderEvalReport } from "./report";
+export { runCheck, validateCheck, CHECK_KINDS } from "./checkers";
+export type { EvalCheck, CheckOutcome, CodeRunner } from "./checkers";
+export { isProxyLine, filterBySource, parseProxyFilter, sourceCounts } from "./proxy";
+export type { ProxyFilter } from "./proxy";

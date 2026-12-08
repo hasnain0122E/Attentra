@@ -1,0 +1,49 @@
+[
+  {
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaa",
+    "split": "train",
+    "dataset": "lighteval/MATH/all",
+    "level": "Level 4",
+    "prompt": "Fake math prompt: what is two plus two?",
+    "goldenAnswer": "Two plus two is \\boxed{4}.",
+    "answers": {
+      "fake-small": { "response": "I think it is 5.", "num_input_tokens": 20, "num_output_tokens": 10, "score": 0.0 },
+      "fake-big": { "response": "The answer is \\boxed{4}.", "num_input_tokens": 20, "num_output_tokens": 30, "score": "1.0" }
+    }
+  },
+  {
+    "key": "bbbbbbbbbbbbbbbbbbbbbbbb",
+    "split": "test",
+    "dataset": "TIGER-Lab/MMLU-Pro",
+    "level": "",
+    "prompt": "Fake multiple-choice prompt.\nOptions are:\n(A): one\n(B): two",
+    "goldenAnswer": "B: two",
+    "answers": {
+      "fake-small": { "response": "", "num_input_tokens": 15, "num_output_tokens": 0, "score": 1.0 },
+      "fake-big": { "response": "The answer is (B).", "num_input_tokens": 15, "num_output_tokens": 6, "score": 1.0 }
+    }
+  },
+  {
+    "key": "cccccccccccccccccccccccc",
+    "split": "validation",
+    "dataset": "Idavidrein/gpqa/gpqa_extended",
+    "level": "",
+    "prompt": "Fake science question.\n\nOptions:\n\nA. 73\n\nB. 98\n\nC. 14\n\nD. 35\n",
+    "goldenAnswer": "35",
+    "answers": {
+      "fake-small": { "response": "Answer: C", "num_input_tokens": 40, "num_output_tokens": 3, "score": 0.0 },
+      "fake-big": null
+    }
+  },
+  {
+    "key": "dddddddddddddddddddddddd",
+    "split": "train",
+    "dataset": "rungalileo/ragbench/cuad",
+    "level": "",
+    "prompt": "Fake contract question.",
+    "goldenAnswer": "Some clause.",
+    "answers": {
+      "fake-small": { "response": "Clause 3.", "num_input_tokens": 100, "num_output_tokens": 5, "score": 0.5 }
+    }
+  }
+]

@@ -11,6 +11,11 @@ Sources:
         (model, taskType, difficulty) the --evals files already cover, so
         an eval saved with --save is not counted twice. The nightly CI has
         no local eval files: there, rows come from priors + live only.
+  proxy results.jsonl lines imported from public datasets (source
+        "proxy:<name>", npm run proxy:import). Same labels as eval rows,
+        but their own source, so they can be included, excluded or used
+        alone (--proxy) and never reach a published artifact unless
+        publish is given --allow-proxy.
 
 Frame columns: source, model_id, provider, tier, task_type, band, label,
 weight, created_at, item_id, score.
@@ -89,18 +94,23 @@ def live_frame(rows: Iterable[Mapping]) -> pd.DataFrame:
     return _frame(out)
 
 
+def is_proxy(r: Mapping) -> bool:
+    return str(r.get("source") or "").startswith("proxy:")
+
+
 def eval_frame(results: Iterable[Mapping], models: Mapping[str, Mapping], run_id: str = "") -> pd.DataFrame:
-    """results.jsonl lines → rows. Failed or ungraded answers are skipped."""
+    """results.jsonl lines → rows. Failed or ungraded answers are skipped.
+    Proxy lines get source "proxy" (and their own tier when the model is unknown)."""
     out = []
     for r in results:
         if not r.get("success") or r.get("score") is None or r.get("difficulty") not in BANDS:
             continue
         m = models.get(r["modelId"], {})
         out.append({
-            "source": "eval",
+            "source": "proxy" if is_proxy(r) else "eval",
             "model_id": r["modelId"],
             "provider": m.get("provider") or r.get("providerId") or "unknown",
-            "tier": m.get("tier") or "UNKNOWN",
+            "tier": m.get("tier") or (r.get("tier") if is_proxy(r) else None) or "UNKNOWN",
             "task_type": r["task"],
             "band": r["difficulty"],
             "label": 1.0 if float(r["score"]) >= PASS_SCORE else 0.0,
@@ -186,6 +196,19 @@ def fetch(conn, days: int = 90) -> tuple[list[dict], list[dict], dict[str, dict]
 
 
 SYNTHETIC_MODES = ("include", "exclude", "only")
+PROXY_MODES = ("include", "exclude", "only")
+
+
+def filter_proxy(df: pd.DataFrame, mode: str = "include") -> pd.DataFrame:
+    """Keep frame rows per mode: proxy rows (source "proxy") included, excluded or alone."""
+    if mode not in PROXY_MODES:
+        raise ValueError(f"proxy mode must be one of {PROXY_MODES}")
+    if mode == "include" or not len(df):
+        return df
+    keep = (df["source"] == "proxy") if mode == "only" else (df["source"] != "proxy")
+    out = df[keep].copy()
+    out.attrs.update(df.attrs)
+    return out
 
 
 def filter_synthetic(rows: Iterable[Mapping], mode: str = "include") -> tuple[list[Mapping], dict]:
