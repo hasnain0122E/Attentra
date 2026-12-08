@@ -1,0 +1,27 @@
+{
+  "version": "v2-2026-12-08",
+  "bias": -1.1507,
+  "weights": {
+    "legacy": 0.7528,
+    "proof": 0.7354,
+    "mathNotation": 0.1514,
+    "mathVocab": 0.8776,
+    "scienceVocab": 0.0034,
+    "multipleChoice": 0.2062,
+    "codeTask": 0.4737,
+    "codeBlock": 0.1913,
+    "codeEdge": 0.7299,
+    "constraints": 0.5245,
+    "listItems": 0,
+    "explainWhy": 0.6672,
+    "multiStep": 0.279,
+    "numbers": 1.2282,
+    "questions": 0.0761,
+    "length": 2.3004,
+    "shortFactual": -0.7067
+  },
+  "thresholds": {
+    "medium": 0.45,
+    "hard": 0.57
+  }
+}

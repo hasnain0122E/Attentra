@@ -52,6 +52,19 @@ export interface QualityTable {
    * and the eval prior (the trainer already learned from eval results).
    */
   artifact?: QualityArtifact | null;
+  /**
+   * How fast live evidence counts (Phase 11). Absent → today's behaviour
+   * (BAND_MIN_SAMPLES, weight 1). Set only by the simulator or, in
+   * production, by ROUTING_LIVE_BAND_MIN_SAMPLES / ROUTING_LIVE_WEIGHT.
+   */
+  liveSettings?: LiveSettings;
+}
+
+export interface LiveSettings {
+  /** Band-level live evidence is used from this many samples (default BAND_MIN_SAMPLES). */
+  bandMinSamples?: number;
+  /** Pseudo-count per live sample (default 1). */
+  weight?: number;
 }
 
 export interface QualityPrediction {
@@ -111,6 +124,24 @@ export const priorKey = (modelId: string, taskType: string, band: DifficultyBand
 export const liveKey = (modelId: string, taskType: string) => `${modelId}|${taskType}`;
 
 /**
+ * Opt-in live-evidence settings (Phase 11):
+ *   ROUTING_LIVE_BAND_MIN_SAMPLES  integer 1–1000 (default BAND_MIN_SAMPLES)
+ *   ROUTING_LIVE_WEIGHT            number 0.1–10 (default 1)
+ * Unset or invalid → undefined, i.e. today's behaviour.
+ */
+export function liveSettingsFromEnv(
+  minRaw = process.env.ROUTING_LIVE_BAND_MIN_SAMPLES,
+  weightRaw = process.env.ROUTING_LIVE_WEIGHT,
+): LiveSettings | undefined {
+  const out: LiveSettings = {};
+  const min = Number(minRaw);
+  if (minRaw !== undefined && minRaw.trim() !== "" && Number.isInteger(min) && min >= 1 && min <= 1000) out.bandMinSamples = min;
+  const weight = Number(weightRaw);
+  if (weightRaw !== undefined && weightRaw.trim() !== "" && Number.isFinite(weight) && weight >= 0.1 && weight <= 10) out.weight = weight;
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
  * ROUTING_QUALITY_MODE → mode. Anything unknown (or unset) is "off".
  */
 export function qualityMode(raw = process.env.ROUTING_QUALITY_MODE): QualityMode {
@@ -121,10 +152,14 @@ export function qualityMode(raw = process.env.ROUTING_QUALITY_MODE): QualityMode
 /**
  * Difficulty band from the request analysis: the 0–1 difficulty score when
  * present (<0.34 easy, <0.67 medium, else hard), else the complexity level.
+ * When the analysis carries a difficulty-v2 result (ROUTING_DIFFICULTY_MODE
+ * shadow/on), its routing band is used (today's band in shadow).
  */
 export function difficultyBand(analysis: {
   complexity: { complexity: string; signals?: { difficultyScore?: number } };
+  difficulty?: { band: DifficultyBand };
 }): DifficultyBand {
+  if (analysis.difficulty) return analysis.difficulty.band;
   const d = analysis.complexity.signals?.difficultyScore;
   if (typeof d === "number" && Number.isFinite(d)) {
     if (d < 0.34) return "easy";
@@ -189,8 +224,9 @@ export function predictQuality(
 
 /**
  * Live evidence for a model in a context: the band-level entry when it has
- * at least BAND_MIN_SAMPLES samples, else the task-level entry. Samples are
- * capped at LIVE_SAMPLE_CAP. Undefined when there is none.
+ * at least BAND_MIN_SAMPLES samples (table.liveSettings may change this),
+ * else the task-level entry. Samples are capped at LIVE_SAMPLE_CAP, then
+ * multiplied by the live weight (default 1). Undefined when there is none.
  */
 export function liveEvidence(
   modelId: string,
@@ -199,14 +235,21 @@ export function liveEvidence(
   table: QualityTable,
 ): { meanQuality: number; n: number; source: string } | undefined {
   const usable = (e?: QualityLiveEntry) => e && e.samples > 0 && Number.isFinite(e.meanQuality);
+  const minSamples = table.liveSettings?.bandMinSamples ?? BAND_MIN_SAMPLES;
+  const weight = table.liveSettings?.weight ?? 1;
+  // weight 1 → n is exactly the capped sample count, as before.
+  const scaled = (samples: number) => {
+    const capped = Math.min(samples, LIVE_SAMPLE_CAP);
+    return weight === 1 ? capped : Math.round(capped * weight * 100) / 100;
+  };
   const bandEntry = table.liveBand?.get(priorKey(modelId, taskType, band));
-  if (usable(bandEntry) && bandEntry!.samples >= BAND_MIN_SAMPLES) {
-    const n = Math.min(bandEntry!.samples, LIVE_SAMPLE_CAP);
+  if (usable(bandEntry) && bandEntry!.samples >= minSamples) {
+    const n = scaled(bandEntry!.samples);
     return { meanQuality: bandEntry!.meanQuality, n, source: `live-band:${n}` };
   }
   const taskEntry = table.live.get(liveKey(modelId, taskType));
   if (usable(taskEntry)) {
-    const n = Math.min(taskEntry!.samples, LIVE_SAMPLE_CAP);
+    const n = scaled(taskEntry!.samples);
     return { meanQuality: taskEntry!.meanQuality, n, source: `live:${n}` };
   }
   return undefined;

@@ -3,7 +3,7 @@
  * (step 8). Read-only: no database writes, no provider calls.
  *
  * Usage: npm run artifact:compare -- [--days 14] [--limit 500] [--synthetic include|exclude|only]
- *          [--results <results.jsonl>[,<more>] [--proxy include|exclude|only]]
+ *          [--results <results.jsonl>[,<more>] [--proxy include|exclude|only] [--bands file|legacy|v2]]
  *
  * Decisions from synthetic traffic (request ids "syn_", step 9) are
  * excluded by default (production picks only); the split is always printed.
@@ -39,6 +39,7 @@ import {
 } from "../src/lib/routing/artifact-compare";
 import { loadRoutingCandidates } from "../src/lib/routing/database";
 import { difficultyBand, qualityBar } from "../src/lib/routing/quality";
+import { reband } from "./difficulty-data";
 import { loadQualityArtifact } from "../src/lib/routing/quality-artifact";
 import { loadQualityTable } from "../src/lib/routing/quality-store";
 import { route } from "../src/lib/routing/router";
@@ -121,7 +122,10 @@ function fromResults(files: string[], catalog: Map<string, ModelCandidate>, limi
       .map((l) => JSON.parse(l) as ResultLine),
   );
   const mode = parseProxyFilter(arg("proxy"), "exclude");
-  const lines = filterBySource(all, mode);
+  const bandsMode = arg("bands") ?? "file";
+  const rb = reband(filterBySource(all, mode), bandsMode);
+  const lines = rb.lines;
+  if (bandsMode !== "file") console.log(`Bands: ${bandsMode} (prompt found for ${rb.found}/${rb.items} items)`);
   console.log(`Result lines by source: ${JSON.stringify(sourceCounts(all))} (using: --proxy ${mode}, ${lines.length} lines)`);
   const byItem = new Map<string, ResultLine[]>();
   for (const r of lines) byItem.set(r.itemId, [...(byItem.get(r.itemId) ?? []), r]);
@@ -137,7 +141,7 @@ function fromResults(files: string[], catalog: Map<string, ModelCandidate>, limi
       projectedCost: r.costUsd ?? 0,
     })),
   }));
-  return { cases, label: `${cases.length} items from ${files.length} results file(s), --proxy ${mode}` };
+  return { cases, label: `${cases.length} items from ${files.length} results file(s), --proxy ${mode}, bands ${bandsMode}` };
 }
 
 async function main() {

@@ -394,6 +394,17 @@ export interface RoutingQualityInfo {
   /** The model the predictor picked (selected in "on", not in "shadow"). */
   pickedModelId: string;
   reason: string;
+  /**
+   * Difficulty scorer v2 (ROUTING_DIFFICULTY_MODE shadow/on only; absent
+   * when off). `band` above is the band routing used.
+   */
+  difficulty?: {
+    mode: "shadow" | "on";
+    legacyBand: "easy" | "medium" | "hard";
+    v2Score: number;
+    v2Band: "easy" | "medium" | "hard";
+    version: string;
+  };
 }
 
 // ─────────────────────────────────────────────────────

@@ -41,6 +41,7 @@ import type {
   RejectedCandidate,
 } from "./types";
 import { analyzeRequest } from "./analyzer";
+import type { DifficultyMode } from "./difficulty";
 import { filterCandidates } from "./candidates";
 import { scoreCandidates } from "./scorer";
 import {
@@ -95,6 +96,9 @@ export interface RouterOptions {
    * Bandit mode (step 5). Needs `quality` (the table); default: no bandit.
    */
   banditMode?: Exclude<BanditMode, "off">;
+
+  /** Difficulty scorer v2 mode; default ROUTING_DIFFICULTY_MODE (off). */
+  difficultyMode?: DifficultyMode;
 }
 
 /** Bandit input for one pipeline run. */
@@ -112,6 +116,8 @@ interface BanditOptions {
 export interface RoutingOverrides {
   qualityMode?: QualityMode;
   banditMode?: BanditMode;
+  /** Difficulty scorer v2 mode (default ROUTING_DIFFICULTY_MODE). */
+  difficultyMode?: DifficultyMode;
   /** Keep only these candidates (e.g. models that have eval results). */
   candidateFilter?: (candidate: ModelCandidate) => boolean;
   /** Guard state source; default loadGuardState() over real traffic. */
@@ -179,14 +185,16 @@ function executeRoutingPipeline(
   policyOpt?: string | RoutingPolicy,
   explicit = false,
   quality?: QualityOptions,
-  bandit?: BanditOptions
+  bandit?: BanditOptions,
+  difficulty?: DifficultyMode
 ): RoutingResult {
   // 1. Analyze the request
   const analysis = analyzeRequest(
     request.messages,
     request.taskTypeHint,
     request.maxTokens,
-    request.difficultyHint
+    request.difficultyHint,
+    difficulty ? { difficultyMode: difficulty } : undefined
   );
 
   // 2. Resolve routing policy
@@ -324,7 +332,8 @@ export function route(
         : undefined,
       options.quality && options.banditMode
         ? { mode: options.banditMode, table: options.quality }
-        : undefined
+        : undefined,
+      options.difficultyMode
     );
   } catch (error) {
     return {
@@ -438,7 +447,8 @@ export async function routeWithDatabase(
       options?.policy,
       false,
       quality,
-      bandit
+      bandit,
+      options?.overrides?.difficultyMode
     );
   } catch (error) {
     return {
@@ -624,6 +634,17 @@ function runQualityPredictor(
       })),
       pickedModelId: selected.candidate.modelId,
       reason,
+      ...(analysis.difficulty
+        ? {
+            difficulty: {
+              mode: analysis.difficulty.mode,
+              legacyBand: analysis.difficulty.legacyBand,
+              v2Score: analysis.difficulty.v2Score,
+              v2Band: analysis.difficulty.v2Band,
+              version: analysis.difficulty.version,
+            },
+          }
+        : {}),
     } satisfies NonNullable<RoutingDecision["quality"]>,
   };
 }
