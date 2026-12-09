@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Buildings,
+  ChartLineDown,
   ClockCounterClockwise,
   GearSix,
   GridFour,
@@ -48,6 +49,11 @@ const workspaceNavigation = [
     label: "History",
     href: "/dashboard/history",
     icon: ClockCounterClockwise,
+  },
+  {
+    label: "Savings",
+    href: "/dashboard/savings",
+    icon: ChartLineDown,
   },
   {
     label: "API keys",

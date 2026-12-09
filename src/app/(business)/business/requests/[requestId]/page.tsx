@@ -11,6 +11,7 @@ import BusinessRequestRouting from "@/components/business/requests/detail/Busine
 import BusinessRequestTelemetry from "@/components/business/requests/detail/BusinessRequestTelemetry";
 
 import { useBusiness } from "@/components/business/BusinessContext";
+import WhyThisModelPanel from "@/components/insights/WhyThisModelPanel";
 
 import type { BusinessRequestHistoryItem } from "@/lib/dashboard/business-request-queries";
 
@@ -93,6 +94,8 @@ export default function BusinessRequestDetailPage() {
         <BusinessRequestPromptResponse request={request} />
 
         <BusinessRequestRouting request={request} />
+
+        <WhyThisModelPanel why={request.why} />
 
         <BusinessRequestTelemetry request={request} />
 

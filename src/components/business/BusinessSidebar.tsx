@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
   Buildings,
+  ChartLineDown,
   ClockCounterClockwise,
   GearSix,
   GridFour,
@@ -43,6 +44,11 @@ const organizationNavigation = [
     label: "Requests",
     href: "/business/requests",
     icon: ClockCounterClockwise,
+  },
+  {
+    label: "Savings",
+    href: "/business/savings",
+    icon: ChartLineDown,
   },
   {
     label: "Members",

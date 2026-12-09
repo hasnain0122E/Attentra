@@ -327,6 +327,10 @@ After provider execution, telemetry persistence is best-effort so a database log
 
 This reduces the risk of duplicate paid LLM executions while keeping routing history auditable.
 
+### Known limitation: live band evidence and difficulty v2
+
+Live outcome evidence for the quality predictor and the bandit is grouped by the legacy complexity level stored on each request (`LOW` → easy, `MEDIUM` → medium, `HIGH` → hard; see `src/lib/routing/quality-store.ts`), not by the difficulty-v2 band. With `ROUTING_DIFFICULTY_MODE=on`, routing picks the band from the v2 scorer, but the live evidence for that band still comes from requests filed under the legacy level, so the two can disagree for prompts where v2 and legacy bands differ. `shadow` and `off` are unaffected. The admin page (`/admin/routing`) shows how often the two bands differ.
+
 ---
 
 ## Local Development

@@ -36,6 +36,7 @@ type BusinessRequestWithRelations = Prisma.RequestGetPayload<{
 }>;
 
 import type { Prisma } from "@prisma/client";
+import { whyFromRequest, whyInclude } from "@/lib/insights/why";
 
 /**
  * Resolve the requester name from a business request.
@@ -113,11 +114,12 @@ export async function fetchBusinessRequest(
       selectedModel: {
         include: { provider: true },
       },
+      ...whyInclude,
       apiKey: true,
     },
   });
 
   if (!request) return null;
 
-  return mapBusinessRequest(request);
+  return { ...mapBusinessRequest(request), why: whyFromRequest(request) };
 }

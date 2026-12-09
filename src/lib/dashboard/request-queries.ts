@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import type { RequestHistoryItem } from "@/lib/dashboard/history-data";
 
 import { mapRequestToHistoryItem } from "./request-mapping";
+import { whyFromRequest, whyInclude } from "@/lib/insights/why";
 
 // ─────────────────────────────────────────────────────
 // LIST
@@ -57,10 +58,11 @@ export async function fetchUserRequest(
       selectedModel: {
         include: { provider: true },
       },
+      ...whyInclude,
     },
   });
 
   if (!request) return null;
 
-  return mapRequestToHistoryItem(request);
+  return { ...mapRequestToHistoryItem(request), why: whyFromRequest(request) };
 }
