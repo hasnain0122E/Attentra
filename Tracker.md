@@ -210,3 +210,16 @@ Report: `docs/PHASE_3C_DEVELOPER_DOCS_AND_REQUEST_TRANSPARENCY.md`
 - [ ] Step 3 first training run + shadow comparison in production
 - [ ] Step 4: quality predictor (cheapest model above a bar)
 - [ ] Step 5: contextual bandit
+
+---
+
+## Self-improving routing — Step 12: savings dashboard + routing insights (2026-12-09)
+
+- [x] Savings report on business (`/business/savings`) and consumer (`/dashboard/savings`) dashboards: 7/30/90/custom range, actual vs baseline tiles, daily chart, model and provider mix, quality rates, CSV export
+- [x] Synthetic traffic excluded by default; failed and empty requests kept out of savings and shown in the error rate
+- [x] "Why this model?" panel on business and consumer request detail pages, from the recorded routing decision, outcome and attempts
+- [x] Admin-only `/admin/routing` (`ADMIN_EMAILS`; 404 for everyone else): routing switches, quality-model versions, cost per good answer, provider reliability, task/band mix, shadow disagreement, pricing sync, model holds
+- [x] `estimates:output` refuses proxy runs unless `--allow-proxy`; `.gitattributes` keeps snapshots LF; README notes the live-band limitation
+- [x] Tests: aggregation, authorization, explanation, estimates guard; full suite, tsc, build pass
+- [ ] Set `ADMIN_EMAILS` in Vercel
+- [ ] Eval run summaries in the database (admin page says "no saved eval run" until then)

@@ -8,6 +8,7 @@ import RequestExecutionPath from "@/components/dashboard/history/detail/RequestE
 import RequestMetadataGrid from "@/components/dashboard/history/detail/RequestMetadataGrid";
 import RequestPromptResponse from "@/components/dashboard/history/detail/RequestPromptResponse";
 import RequestRoutingOverview from "@/components/dashboard/history/detail/RequestRoutingOverview";
+import WhyThisModelPanel from "@/components/insights/WhyThisModelPanel";
 
 import type { RequestHistoryItem } from "@/lib/dashboard/history-data";
 
@@ -68,6 +69,8 @@ export default function RequestDetailPage() {
         <RequestPromptResponse request={request} />
 
         <RequestRoutingOverview request={request} />
+
+        <WhyThisModelPanel why={request.why} />
 
         <RequestMetadataGrid request={request} />
 

@@ -1,3 +1,5 @@
+import type { WhyThisModel } from "@/lib/insights/why";
+
 export type RequestStatus =
   | "SUCCESS"
   | "FALLBACK"
@@ -72,6 +74,9 @@ export interface RequestHistoryItem {
    * fallback attempts and their errors are then unknown.
    */
   attemptsRecorded?: boolean;
+
+  /** "Why this model?" explanation (detail views only). */
+  why?: WhyThisModel | null;
 
   createdAt: string;
 }
