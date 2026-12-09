@@ -40,6 +40,8 @@ const STEPS = [
 
 const STEP_MS = [1800, 1500, 1100, 1300, 1100, 1500, 1800, 2000];
 const EXEC_EXTRA_MS = 1500;
+/** The loop resumes this long after the last hover, focus or click on a tab or step. */
+const RESUME_MS = 8000;
 
 const ROW_H = 56;
 const ROW_GAP = 8;
@@ -124,12 +126,58 @@ export default function RoutingEngine() {
   const [step, setStep] = useState(8);
   const [phase, setPhase] = useState(1); // step 6: 0 = first attempt, 1 = rerouted / answered
   const [playing, setPlaying] = useState(true);
-  const [hovered, setHovered] = useState(false);
   const [started, setStarted] = useState(false);
+  const [held, setHeld] = useState(false); // user is interacting with a tab or step
+  const [tabHidden, setTabHidden] = useState(false);
+  const engaged = useRef(false); // pointer over or focus inside a tab/step
+  const resumeTimer = useRef<number | undefined>(undefined);
 
   const scenario = SCENARIOS[scenarioIndex]!;
   const animate = !reduced;
-  const running = animate && started && playing && !hovered && inView;
+  // Loops through every example forever. It holds while the user interacts, the section is
+  // off-screen (IntersectionObserver via useInView) or the browser tab is hidden.
+  const running = animate && started && playing && inView && !held && !tabHidden;
+
+  useEffect(() => {
+    const onVisibility = () => setTabHidden(document.hidden);
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(resumeTimer.current), []);
+
+  const scheduleResume = useCallback(() => {
+    window.clearTimeout(resumeTimer.current);
+    resumeTimer.current = window.setTimeout(() => {
+      if (!engaged.current) setHeld(false);
+    }, RESUME_MS);
+  }, []);
+  const interactionProps = {
+    onPointerEnter: () => {
+      engaged.current = true;
+      window.clearTimeout(resumeTimer.current);
+      setHeld(true);
+    },
+    onPointerLeave: () => {
+      engaged.current = false;
+      scheduleResume();
+    },
+    onFocus: () => {
+      engaged.current = true;
+      window.clearTimeout(resumeTimer.current);
+      setHeld(true);
+    },
+    onBlur: (e: React.FocusEvent<HTMLElement>) => {
+      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+      engaged.current = false;
+      scheduleResume();
+    },
+    onClick: () => {
+      setHeld(true);
+      scheduleResume();
+    },
+  };
 
   useEffect(() => {
     if (!animate || started || !inView) return;
@@ -172,7 +220,6 @@ export default function RoutingEngine() {
 
   const chooseStep = (n: number) => {
     setStep(n);
-    setPlaying(false);
   };
 
   const live = animate && started;
@@ -236,12 +283,6 @@ export default function RoutingEngine() {
         {/* Board */}
         <div
           ref={rootRef}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
-          onFocusCapture={() => setHovered(true)}
-          onBlurCapture={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHovered(false);
-          }}
           className="relative mt-14 rounded-[1.75rem] border border-white/10 bg-white/[0.025] p-3 shadow-[0_40px_120px_rgba(0,0,0,0.45)] sm:p-6"
         >
           <div className="grid gap-5 lg:grid-cols-[17.5rem_minmax(0,1fr)_15.5rem] lg:gap-0">
@@ -257,6 +298,7 @@ export default function RoutingEngine() {
               <div
                 role="group"
                 aria-label="Example requests"
+                {...interactionProps}
                 className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
               >
                 {SCENARIOS.map((s, i) => {
@@ -532,6 +574,7 @@ export default function RoutingEngine() {
             )}
             <ol
               aria-label="Routing steps"
+              {...interactionProps}
               className={reduced ? "grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" : "grid flex-1 grid-cols-8 gap-1.5"}
             >
               {STEPS.map((s, i) => {
