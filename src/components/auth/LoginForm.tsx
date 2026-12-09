@@ -2,6 +2,7 @@
 
 import { motion } from "motion/react";
 import GoogleButton from "./GoogleButton";
+import SignInError from "./SignInError";
 
 const formVariants = {
   hidden: {
@@ -35,7 +36,7 @@ const itemVariants = {
  * Google is the only sign-in method during the MVP (Auth.js Google
  * provider). No email/password fields: they would do nothing.
  */
-export default function LoginForm() {
+export default function LoginForm({ error = null }: { error?: string | null }) {
   return (
     <motion.div
       variants={formVariants}
@@ -43,6 +44,12 @@ export default function LoginForm() {
       animate="visible"
       className="space-y-5"
     >
+      <SignInError message={error} />
+
+      <p className="text-center text-[12px] font-medium text-[var(--color-foreground-secondary)]">
+        Free during the MVP · see every routing decision and its cost
+      </p>
+
       <motion.div variants={itemVariants}>
         <GoogleButton />
       </motion.div>

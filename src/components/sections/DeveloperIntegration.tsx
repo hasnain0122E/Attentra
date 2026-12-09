@@ -13,6 +13,8 @@ import {
   TerminalWindow,
 } from "@phosphor-icons/react";
 
+import { THREE_TIER_EXAMPLE } from "@/lib/marketing/examples";
+
 // Official OpenAI JavaScript SDK — Attentra has no SDK of its own.
 const codeExamples = {
   before: `import OpenAI from "openai";
@@ -22,7 +24,7 @@ const client = new OpenAI({
 });
 
 const response = await client.chat.completions.create({
-  model: "gpt-4.1",
+  model: "gpt-5.4",
   messages: [{ role: "user", content: "Summarize this ticket" }],
 });`,
 
@@ -41,26 +43,13 @@ const response = await client.chat.completions.create({
 console.log(response.model, response.choices[0].message.content);`,
 };
 
-const routingModels = [
-  {
-    name: "Gemini Flash",
-    reason: "Simple task · lowest estimated cost",
-    latency: "~210ms",
-    cost: "$",
-  },
-  {
-    name: "Claude Sonnet",
-    reason: "Writing task · balanced capability",
-    latency: "~480ms",
-    cost: "$$",
-  },
-  {
-    name: "GPT-4.1",
-    reason: "Complex reasoning · strongest tier",
-    latency: "~620ms",
-    cost: "$$$",
-  },
-];
+// Same illustrative line-up as the hero and product simulation (fast → strong).
+const routingModels = [...THREE_TIER_EXAMPLE].reverse().map((m) => ({
+  name: m.name,
+  reason: m.reason,
+  latency: m.latency,
+  cost: m.costBand,
+}));
 
 export default function DeveloperIntegration() {
   const [copied, setCopied] = useState(false);

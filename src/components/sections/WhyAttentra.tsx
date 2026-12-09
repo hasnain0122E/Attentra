@@ -38,9 +38,9 @@ const benefits = [
     label: "RESILIENCE",
     title: "A provider outage doesn't have to become yours.",
     description:
-      "When an attempt fails with a recoverable error — a timeout, a rate limit, a model the account can't use — Attentra tries an eligible model on another provider before returning an error.",
+      "When an attempt fails with a recoverable error — a timeout, a rate limit, a model the account can't use — Attentra tries an eligible model on another provider before returning an error. No blank answers either: an empty or cut-off reply is retried with more room or sent to another model before you see it.",
     metric: "Automatic",
-    metricLabel: "cross-provider fallback",
+    metricLabel: "fallback and blank-answer retry",
     icon: ArrowsClockwise,
   },
 ];

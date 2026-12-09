@@ -45,6 +45,7 @@ interface ChatCompletionsResponse {
     taskType: string;
     complexity: string;
     projectedCost: number;
+    quality?: { predicted: number | null; bar: number; difficulty: "easy" | "medium" | "hard" };
     candidates?: {
       rank: number;
       modelIdentifier: string;
@@ -194,6 +195,7 @@ function mapApiResponse(data: ChatCompletionsResponse): PlaygroundResultData {
       complexity: r.complexity as PlaygroundResultData["routing"]["complexity"],
       projectedCost: r.projectedCost,
       candidates: r.candidates ?? [],
+      ...(r.quality ? { quality: r.quality } : {}),
     },
 
     execution: {

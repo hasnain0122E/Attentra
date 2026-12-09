@@ -135,18 +135,22 @@ export const DOCS_SECTIONS: DocsSection[] = [
     pages: [
       {
         slug: ["concepts", "routing"],
-        title: "Automatic routing",
+        title: "How routing works",
         description:
-          'What happens when you send model: "auto", step by step, and what the router weighs.',
+          'What happens when you send model: "auto": task and difficulty, predicted quality, fallback and the blank-answer retry, and how savings are measured.',
         section: "Core concepts",
         headings: [
           { id: "auto", title: 'Using model: "auto"' },
           { id: "pipeline", title: "The routing pipeline" },
+          { id: "quality", title: "Predicted quality" },
+          { id: "learning", title: "Learning from outcomes" },
           { id: "scoring", title: "How models are scored" },
+          { id: "recovery", title: "Fallback and the blank-answer retry" },
+          { id: "savings", title: "How savings are measured" },
           { id: "estimates", title: "Estimates, not measurements" },
           { id: "explicit", title: "Choosing a model explicitly" },
         ],
-        keywords: ["router", "task type", "complexity", "score", "explicit model", "provider/model"],
+        keywords: ["router", "task type", "complexity", "difficulty", "quality bar", "cheapest model likely to answer well", "empty answer", "feedback", "score", "explicit model", "provider/model"],
       },
       {
         slug: ["concepts", "policies"],
@@ -189,6 +193,26 @@ export const DOCS_SECTIONS: DocsSection[] = [
           { id: "identifiers", title: "Model identifiers" },
         ],
         keywords: ["catalog", "gemini", "claude", "gpt", "retired", "quota", "exclusions"],
+      },
+    ],
+  },
+  {
+    title: "Results",
+    pages: [
+      {
+        slug: ["benchmark"],
+        title: "Benchmark and methodology",
+        description:
+          "Measured cost and answer quality of Attentra's routing against always using one model: what was tested, how it was graded, and the limits.",
+        section: "Results",
+        headings: [
+          { id: "results", title: "Results" },
+          { id: "what-was-tested", title: "What was tested" },
+          { id: "grading", title: "How answers were graded" },
+          { id: "limits", title: "Limits" },
+          { id: "your-savings", title: "Your own savings" },
+        ],
+        keywords: ["benchmark", "eval", "methodology", "savings", "44%", "claude sonnet 5", "claude opus 5", "gpt-5.4", "judges", "good answer"],
       },
     ],
   },
@@ -296,6 +320,21 @@ export const DOCS_SECTIONS: DocsSection[] = [
           { id: "selected-executed", title: "Selected vs executed model" },
         ],
         keywords: ["choices", "usage", "finish_reason", "routing", "execution", "json"],
+      },
+      {
+        slug: ["api", "feedback"],
+        title: "Feedback",
+        description: "Send a thumbs up or down for a request so routing learns which models answer your requests well.",
+        section: "API reference",
+        headings: [
+          { id: "endpoint", title: "Endpoint" },
+          { id: "request", title: "Request body" },
+          { id: "examples", title: "Examples" },
+          { id: "response", title: "Response" },
+          { id: "errors", title: "Errors" },
+          { id: "why", title: "Why send feedback" },
+        ],
+        keywords: ["feedback", "rating", "thumbs up", "thumbs down", "request_id", "learning"],
       },
       {
         slug: ["api", "errors"],

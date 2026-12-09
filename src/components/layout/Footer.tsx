@@ -8,6 +8,7 @@ import {
 
 const productLinks = [
   { label: "Why routing", href: "#product" },
+  { label: "Results", href: "#results" },
   { label: "How it works", href: "#how-it-works" },
   { label: "Demo", href: "#product-demo" },
   { label: "Benefits", href: "#why-attentra" },
@@ -17,6 +18,7 @@ const developerLinks = [
   { label: "Documentation", href: "/docs" },
   { label: "Quickstart", href: "/docs/quickstart" },
   { label: "API reference", href: "/docs/api/chat-completions" },
+  { label: "Benchmark", href: "/docs/benchmark" },
   { label: "Pricing preview", href: "#pricing" },
 ];
 

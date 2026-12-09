@@ -24,9 +24,9 @@ export function ConceptRouting() {
           <C>WRITING</C>, <C>SUMMARIZATION</C>, <C>TRANSLATION</C>, <C>ANALYSIS</C>, <C>EXTRACTION</C>.
         </li>
         <li>
-          <strong className="text-white">Estimate complexity</strong> — <C>LOW</C>, <C>MEDIUM</C> or{" "}
-          <C>HIGH</C>, from four equally weighted signals: content length, number of messages, the task
-          type&apos;s baseline, and the requested output size.
+          <strong className="text-white">Estimate difficulty</strong> — <C>LOW</C>, <C>MEDIUM</C> or{" "}
+          <C>HIGH</C> complexity (easy, medium or hard), from signals such as content length, number of
+          messages, the task type&apos;s baseline and the requested output size.
         </li>
         <li>
           <strong className="text-white">Estimate tokens</strong> — input ≈ total characters ÷ 4; output ={" "}
@@ -39,11 +39,14 @@ export function ConceptRouting() {
           excluded by the deployment operator.
         </li>
         <li>
-          <strong className="text-white">Score</strong> each eligible model on projected cost, latency and
-          capability, weighted by the <DocsLink href="/docs/concepts/policies">routing policy</DocsLink>.
+          <strong className="text-white">Predict quality and cost</strong> for each eligible model: the
+          chance it gives a good answer for this task and difficulty, and its projected cost.
         </li>
         <li>
-          <strong className="text-white">Select</strong> the highest-scoring model as the primary.
+          <strong className="text-white">Select</strong> the cheapest model predicted to clear the{" "}
+          <DocsLink href="/docs/concepts/policies">policy&apos;s</DocsLink> quality bar: the cheapest model
+          likely to answer well. If the operator switches quality prediction off, the model with the best
+          cost, latency and capability score is used instead.
         </li>
         <li>
           <strong className="text-white">Prepare fallbacks</strong> — the remaining models, ordered to try
@@ -60,6 +63,45 @@ export function ConceptRouting() {
         <DocsLink href="/docs/guides/context-optimization">Context optimization</DocsLink>.
       </DocsCallout>
 
+      <DocsH2 id="quality">Predicted quality</DocsH2>
+      <DocsP>
+        The cheapest model that <em>can</em> take a request is often not good enough for it. So for each
+        candidate Attentra predicts the probability of a good answer for this task type and difficulty, then
+        picks the cheapest candidate above the policy&apos;s bar:
+      </DocsP>
+      <DocsTable
+        head={["Policy", "Quality bar"]}
+        rows={[
+          [<C key="1">cost_optimized</C>, "0.65"],
+          [<C key="2">speed_first</C>, "0.70"],
+          [<C key="3">balanced</C>, "0.75"],
+          [<C key="4">quality_first</C>, "0.85"],
+        ]}
+      />
+      <DocsP>
+        The prediction blends a prior for the model&apos;s tier, results from offline evaluations of each
+        model on each task type and difficulty, and live evidence from real requests. If no model clears the
+        bar, the model with the highest predicted quality is used. Each response&apos;s routing metadata shows
+        the choice and the reason.
+      </DocsP>
+
+      <DocsH2 id="learning">Learning from outcomes</DocsH2>
+      <DocsList>
+        <li>
+          Every successful request leaves an outcome: did the answer come back complete, was it cut off, did
+          it need a retry or a fallback, was it regenerated.
+        </li>
+        <li>
+          Ratings from the Playground and the{" "}
+          <DocsLink href="/docs/api/feedback">Feedback API</DocsLink> are added to that outcome.
+        </li>
+        <li>
+          These outcomes update the quality prediction per model and task, so the next pick reflects how
+          models actually perform on real requests. Failed requests count as availability problems, not as
+          bad answers.
+        </li>
+      </DocsList>
+
       <DocsH2 id="scoring">How models are scored</DocsH2>
       <DocsTable
         head={["Factor", "Source"]}
@@ -75,11 +117,40 @@ export function ConceptRouting() {
         <DocsLink href="/docs/concepts/policies#complexity">Routing policies</DocsLink>.
       </DocsP>
 
+      <DocsH2 id="recovery">Fallback and the blank-answer retry</DocsH2>
+      <DocsList>
+        <li>
+          If the selected model fails with a recoverable error (timeout, rate limit, provider outage), the next
+          eligible model is tried, preferably on another provider. See{" "}
+          <DocsLink href="/docs/concepts/fallback">Fallback &amp; reliability</DocsLink>.
+        </li>
+        <li>
+          If a provider reports success but the answer is empty, that attempt counts as failed (
+          <C>EMPTY_RESPONSE</C>). When it was cut off by the output limit and you didn&apos;t set <C>max_tokens</C>, the same
+          model is retried once with more room (four times the budget, up to 16,384 tokens); otherwise the next model is tried. You
+          don&apos;t receive a blank answer.
+        </li>
+        <li>
+          Every attempt is paid for and recorded, so the request&apos;s cost includes retries and fallbacks.
+          If every attempt comes back empty you get <C>502 EMPTY_RESPONSE</C>.
+        </li>
+      </DocsList>
+
+      <DocsH2 id="savings">How savings are measured</DocsH2>
+      <DocsP>
+        Savings compare what a request actually cost with what the <strong className="text-white">same
+        token counts</strong> would have cost on a baseline model (for example Claude Sonnet 5). The actual
+        cost is after retries and fallbacks. A request that cost more than the baseline counts as negative
+        savings; nothing is hidden. Details in{" "}
+        <DocsLink href="/docs/guides/usage-and-costs#savings">Usage &amp; costs</DocsLink>; benchmark numbers in{" "}
+        <DocsLink href="/docs/benchmark">Benchmark and methodology</DocsLink>.
+      </DocsP>
+
       <DocsH2 id="estimates">Estimates, not measurements</DocsH2>
       <DocsList>
         <li>
           Latency and capability come from <strong className="text-white">model profiles</strong>, not live
-          benchmarks of your traffic. The router does not learn from past results.
+          benchmarks of your traffic. Answer quality is predicted and updated from real outcomes.
         </li>
         <li>
           Projected cost is computed <strong className="text-white">before</strong> execution from estimated

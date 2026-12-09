@@ -15,31 +15,24 @@ import {
   Lightning,
 } from "@phosphor-icons/react";
 
+import { EXTRA_CANDIDATE, THREE_TIER_EXAMPLE, usd } from "@/lib/marketing/examples";
+
+import ProductScreenshot from "./ProductScreenshot";
+
 // Illustrative figures for the in-browser simulation only — not live
-// prices or measurements.
-const models = [
-  {
-    name: "GPT-4.1",
-    provider: "OpenAI",
-    latency: "~620ms",
-    cost: "$0.012",
-    profile: "Strong reasoning",
-  },
-  {
-    name: "Claude Sonnet",
-    provider: "Anthropic",
-    latency: "~480ms",
-    cost: "$0.008",
-    profile: "Balanced",
-  },
-  {
-    name: "Gemini Flash",
-    provider: "Google",
-    latency: "~210ms",
-    cost: "$0.003",
-    profile: "Fast · low cost",
-  },
-];
+// prices or measurements. Shared with the hero and developer sections.
+// Index 0 = strong, 1 = balanced, 2 = fast; Google's model is ranked but
+// not picked while its calls fail in production.
+const models = [...THREE_TIER_EXAMPLE, EXTRA_CANDIDATE].map((m) => ({
+  name: m.name,
+  provider: m.provider,
+  latency: m.latency,
+  cost: usd(m.cost),
+  profile: m.profile,
+}));
+
+// Fallback goes to another provider: OpenAI picks fall back to Anthropic and back.
+const FALLBACK_OF = [1, 0, 1];
 
 const tasks = [
   "General",
@@ -67,14 +60,14 @@ export default function ProductDemo() {
 
   const [selectedModel, setSelectedModel] = useState(2);
   const [reason, setReason] = useState(
-    "Summarization at this size is simple work, so the lowest estimated cost wins."
+    "Summarization at this size is simple work, so the cheapest model likely to answer well wins."
   );
   const [isRouting, setIsRouting] = useState(false);
   const [hasRouted, setHasRouted] = useState(true);
   const [routingStep, setRoutingStep] = useState(0);
 
   const currentModel = models[selectedModel];
-  const fallbackModel = models[selectedModel === 2 ? 0 : 2];
+  const fallbackModel = models[FALLBACK_OF[selectedModel] ?? 1];
 
   const promptTokens = useMemo(() => {
     if (!prompt.trim()) return 0;
@@ -92,7 +85,7 @@ export default function ProductDemo() {
      */
 
     if (priority === "Lowest latency") {
-      return { index: 2, reason: "Speed priority: the fastest capable model ranks first." };
+      return { index: 2, reason: "Speed priority: a fast, low-cost model that can handle it ranks first." };
     }
 
     if (priority === "Lowest cost") {
@@ -131,7 +124,7 @@ export default function ProductDemo() {
 
     return {
       index: 2,
-      reason: `${task} at this size is simple work, so the lowest estimated cost wins.`,
+      reason: `${task} at this size is simple work, so the cheapest model likely to answer well wins.`,
     };
   }
 
@@ -684,6 +677,8 @@ export default function ProductDemo() {
             reason with every response. Sign in to try it in the Playground.
           </p>
         </motion.div>
+
+        <ProductScreenshot />
       </div>
     </section>
   );

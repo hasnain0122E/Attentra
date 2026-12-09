@@ -92,7 +92,7 @@ function EmptyState() {
         </div>
 
         <h2 className="mt-2 text-[17px] font-semibold tracking-[-0.015em] text-[var(--color-foreground)]">
-          Send your first routed request.
+          Send your first request.
         </h2>
 
         <p className="mt-2 max-w-[560px] text-[12px] leading-5 text-[var(--color-foreground-secondary)]">
@@ -115,56 +115,20 @@ function EmptyState() {
           >
             Create an API key
           </Link>
+
+          <Link
+            href="/docs/quickstart"
+            className="inline-flex items-center justify-center rounded-full px-5 py-2.5 text-[11px] font-medium text-[var(--color-foreground-secondary)] underline-offset-4 transition hover:text-[var(--color-foreground)] hover:underline"
+          >
+            Read the quickstart
+          </Link>
         </div>
+
+        <p className="mt-4 text-[11px] leading-5 text-[var(--color-foreground-muted)]">
+          Charts for cost, savings and routing health appear here after your first request.
+        </p>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <MetricCard
-          label="Requests"
-          value="0"
-          change="No data"
-          detail="No requests yet"
-        />
-        <MetricCard
-          label="Avg. latency"
-          value="—"
-          change="No data"
-          detail="No requests yet"
-        />
-        <MetricCard
-          label="Fallback rate"
-          value="0.0%"
-          change="No data"
-          detail="No requests yet"
-        />
-      </section>
-
-      <CostIntelligence />
-
-      <div className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
-        <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-8">
-          <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--color-foreground-muted)]">
-            Model activity
-          </div>
-
-          <h2 className="mt-2 text-[17px] font-semibold tracking-[-0.015em] text-[var(--color-foreground)]">
-            No model usage yet.
-          </h2>
-
-          <p className="mt-2 max-w-[520px] text-[12px] leading-5 text-[var(--color-foreground-secondary)]">
-            Model activity will appear here after your first successful
-            Attentra request.
-          </p>
-        </section>
-
-        <RoutingHealth
-          successRate={0}
-          fallbackRate={0}
-          avgDecisionTimeMs={0}
-        />
-      </div>
-
-      <RecentRequests items={[]} />
     </>
   );
 }

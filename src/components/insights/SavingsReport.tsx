@@ -194,10 +194,10 @@ export default function SavingsReport({ endpoint, allowSyntheticToggle = false }
             />
             <BusinessMetricCard
               accent
-              label="Saved"
+              label={data.baselineModel ? `Saved vs ${data.baselineModel}` : "Saved"}
               value={formatDisplayCurrency(totals.saved)}
               change={totals.baselineCost > 0 ? `${totals.savedPercentage.toFixed(1)}% saved` : undefined}
-              detail={`Baseline cost minus actual cost of the same ${totals.comparedCount} requests.`}
+              detail={`Baseline cost minus actual cost (after retries and fallbacks) of the same ${totals.comparedCount} requests.`}
             />
             <BusinessMetricCard
               label="Requests"

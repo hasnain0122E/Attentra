@@ -14,6 +14,7 @@ import {
   Scan,
   Sliders,
   Sparkle,
+  Target,
 } from "@phosphor-icons/react";
 
 const stages = [
@@ -30,7 +31,7 @@ const stages = [
     label: "ANALYZE",
     title: "Read the task",
     description:
-      "Attentra estimates what kind of work it is — writing, coding, reasoning — and how complex.",
+      "Attentra estimates what kind of work it is (writing, coding, reasoning) and how difficult it is.",
     icon: Scan,
   },
   {
@@ -38,7 +39,7 @@ const stages = [
     label: "SCORE",
     title: "Rank eligible models",
     description:
-      "Active models that support the task and fit the context are ranked under your policy.",
+      "Active models that fit the request are ranked by predicted answer quality and cost under your policy.",
     icon: Funnel,
   },
   {
@@ -54,7 +55,7 @@ const stages = [
     label: "RECOVER",
     title: "Fall back if needed",
     description:
-      "If that attempt fails with a recoverable error, the next eligible model — preferably on another provider — is tried.",
+      "If that attempt fails, or the answer comes back empty or cut off, it is retried with more room or sent to the next eligible model, preferably on another provider.",
     icon: ArrowsClockwise,
   },
   {
@@ -306,13 +307,14 @@ export default function HowItWorks() {
               </div>
 
               <h3 className="mt-3 max-w-md text-2xl font-semibold leading-tight tracking-[-0.04em] text-[var(--color-foreground)] sm:text-3xl">
-                Four inputs. One explainable choice.
+                Five inputs. One explainable choice.
               </h3>
 
               <p className="mt-4 max-w-md text-sm leading-6 text-[var(--color-foreground-secondary)]">
                 No black box: the ranking and the reason come back with the
                 response. Latency and capability are model-profile estimates,
-                not live benchmarks.
+                not live benchmarks. Gets better with use: it learns from real
+                outcomes and your feedback.
               </p>
             </div>
 
@@ -339,7 +341,14 @@ export default function HowItWorks() {
                 />
 
                 <DecisionFactor
+                  icon={<Target size={16} />}
+                  label="Predicted quality"
+                  description="Picks the cheapest model likely to answer well, not just the cheapest one that can."
+                />
+
+                <DecisionFactor
                   icon={<Sliders size={16} />}
+                  wide
                   label="Your policy"
                   description="balanced, cost_optimized, quality_first or speed_first shift the weights."
                 />
@@ -358,8 +367,8 @@ export default function HowItWorks() {
                   </div>
 
                   <div className="mt-1 text-[11px] text-[var(--color-foreground-secondary)]">
-                    The top-ranked eligible model is used, and the reason is
-                    returned with the response.
+                    The cheapest model likely to answer well is used, and the
+                    reason is returned with the response.
                   </div>
                 </div>
               </div>
@@ -422,13 +431,15 @@ function DecisionFactor({
   icon,
   label,
   description,
+  wide = false,
 }: {
+  wide?: boolean;
   icon: React.ReactNode;
   label: string;
   description: string;
 }) {
   return (
-    <div className="rounded-2xl border border-[var(--color-border)] bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--color-accent)]/30 hover:shadow-[var(--shadow-sm)]">
+    <div className={`${wide ? "sm:col-span-2 " : ""}rounded-2xl border border-[var(--color-border)] bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--color-accent)]/30 hover:shadow-[var(--shadow-sm)]`}>
       <div className="flex items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
           {icon}

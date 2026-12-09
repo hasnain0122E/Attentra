@@ -1,6 +1,8 @@
 "use client";
 
 import { motion } from "motion/react";
+import Link from "next/link";
+import { HEADLINE } from "@/lib/marketing/benchmark";
 import {
   ArrowRight,
   CheckCircle,
@@ -218,6 +220,14 @@ export default function Pricing() {
               description="Everything saved beyond the fee stays with you."
             />
           </div>
+
+          <p className="mt-5 border-t border-[var(--color-border)] pt-4 text-xs leading-5 text-[var(--color-foreground-secondary)]">
+            Example: on our benchmark, routing saved {HEADLINE.vsSonnetPct}% vs
+            always using Claude Sonnet 5. You keep 90% of that saving.{" "}
+            <Link href="/docs/benchmark" className="font-medium text-[var(--color-foreground)] underline-offset-4 hover:underline">
+              How we measured
+            </Link>
+          </p>
         </motion.div>
 
       </div>

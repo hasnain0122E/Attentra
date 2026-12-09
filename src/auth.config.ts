@@ -49,5 +49,7 @@ export const authConfig = {
 
   pages: {
     signIn: "/login",
+    // Sign-in errors come back to the login page with ?error=<code>.
+    error: "/login",
   },
 } satisfies NextAuthConfig;

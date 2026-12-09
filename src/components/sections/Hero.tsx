@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { ArrowRight, CaretRight, Brain } from "@phosphor-icons/react";
 
 import RoutingEngine from "./RoutingEngine";
+import { HEADLINE } from "@/lib/marketing/benchmark";
 
 export default function Hero() {
   return (
@@ -64,7 +65,7 @@ export default function Hero() {
             </span>
 
             <span className="attentra-label text-[var(--color-accent)]">
-              OpenAI-compatible AI gateway
+              One API · many models · smarter routing
             </span>
           </motion.div>
 
@@ -78,13 +79,12 @@ export default function Hero() {
               delay: 0.15,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="font-reservation uppercase text-4xl font-semibold leading-[0.98] tracking-[-0.045em] text-[var(--color-foreground)] sm:text-6xl lg:text-7xl xl:text-[5.5rem]"
+            className="font-reservation uppercase text-4xl font-semibold leading-[0.98] tracking-[-0.045em] text-[var(--color-foreground)] sm:text-6xl lg:text-[4.25rem] xl:text-[4.75rem]"
           >
-            <span className="sm:whitespace-nowrap">One API.</span>{" "}
-            <span className="sm:whitespace-nowrap">Many models.</span>
+            <span className="sm:whitespace-nowrap">Top-model answers.</span>
             <br />
-            <span className="sm:whitespace-nowrap text-[var(--color-accent)]">
-              Smarter routing.
+            <span className="lg:whitespace-nowrap text-[var(--color-accent)]">
+              Up to {HEADLINE.vsSonnetPct}% lower cost.
             </span>
           </motion.h1>
 
@@ -101,9 +101,10 @@ export default function Hero() {
             className="attentra-body mx-auto mt-7 max-w-2xl text-lg sm:text-xl"
           >
             Attentra sits between your app and OpenAI, Anthropic and Google.
-            For each request it weighs the task, its complexity and the
-            estimated cost, picks an eligible model, switches provider if one
-            fails — and shows you why.
+            For each request it weighs the task, its difficulty, the predicted
+            answer quality and the cost, then picks the cheapest model likely
+            to answer well. If a provider fails or an answer comes back blank,
+            it reroutes, and it shows you why.
           </motion.p>
 
           {/* =====================================================
@@ -151,6 +152,10 @@ export default function Hero() {
             className="mt-5 text-xs text-[var(--color-foreground-muted)]"
           >
             Sign in with Google · Works with the official OpenAI SDK · Free MVP
+            <br />
+            <a href="#results" className="text-[var(--color-foreground-secondary)] underline decoration-dotted underline-offset-2 hover:text-[var(--color-foreground)]">
+              {HEADLINE.vsSonnetPct}% cheaper than always using Claude Sonnet 5 on our benchmark
+            </a>
           </motion.p>
         </div>
 

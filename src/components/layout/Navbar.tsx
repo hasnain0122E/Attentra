@@ -6,6 +6,7 @@ import { ArrowUpRight, List, X } from "@phosphor-icons/react";
 import Image from "next/image";
 import Link from "next/link";
 const navItems = [
+  { label: "Results", href: "#results" },
   { label: "How it works", href: "#how-it-works" },
   { label: "Demo", href: "#product-demo" },
   { label: "Benefits", href: "#why-attentra" },

@@ -2,6 +2,7 @@
 
 import { motion } from "motion/react";
 import GoogleButton from "./GoogleButton";
+import SignInError from "./SignInError";
 
 const formVariants = {
   hidden: {
@@ -35,7 +36,7 @@ const itemVariants = {
  * Google is the only sign-up method during the MVP: the account is
  * created on first Google sign-in (Auth.js + Prisma adapter).
  */
-export default function SignupForm() {
+export default function SignupForm({ error = null }: { error?: string | null }) {
   return (
     <motion.div
       variants={formVariants}
@@ -43,6 +44,12 @@ export default function SignupForm() {
       animate="visible"
       className="space-y-5"
     >
+      <SignInError message={error} />
+
+      <p className="text-center text-[12px] font-medium text-[var(--color-foreground-secondary)]">
+        Free during the MVP · see every routing decision and its cost
+      </p>
+
       <motion.div variants={itemVariants}>
         <GoogleButton />
       </motion.div>

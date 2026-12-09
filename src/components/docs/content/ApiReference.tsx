@@ -180,6 +180,7 @@ export function ApiResponses() {
           [<C key="d">routing.taskType / complexity</C>, "What the router inferred about the request."],
           [<C key="e">routing.projectedCost</C>, "Estimated cost in USD before execution."],
           [<C key="f">routing.candidates</C>, "Ranked models considered, with scores and projected costs."],
+          [<C key="f2">routing.quality</C>, "When quality routing picked the model: predicted (chance of a good answer, 0–1), bar (the policy's quality bar) and difficulty (easy, medium or hard). Absent otherwise."],
           [<C key="g">execution.modelIdentifier / provider</C>, "The model and provider that executed."],
           [<C key="h">execution.fallbackUsed</C>, "true if a fallback model answered."],
           [<C key="i">execution.executionAttempts</C>, "Every attempt, in order, with success and error code."],
@@ -233,7 +234,9 @@ export function ApiErrors() {
           ["429", <C key="7">RATE_LIMIT_EXCEEDED</C>, "Attentra's per-key or per-user limit was reached.", "Wait for Retry-After seconds."],
           ["429", <C key="8">RATE_LIMIT</C>, "The provider rate-limited the request and fallbacks were exhausted.", "Retry later with backoff."],
           ["500", <C key="9">PERSISTENCE_FAILED / OWNERSHIP_FAILED / INTERNAL_ERROR</C>, "Attentra couldn't record the request before execution (the provider was not called), or hit an unexpected error.", "Retry shortly; quote the requestId if it persists."],
+          ["400", <C key="3b">NO_ACTIVE_MODELS / NO_PRICING_AVAILABLE / INVALID_POLICY</C>, "No model is active, no usable pricing is available for the policy, or the routing policy name is unknown.", "Check the policy name; otherwise retry later."],
           ["502", "provider error code", "Execution failed on every attempted model (e.g. SERVER_ERROR, MODEL_UNAVAILABLE).", "Retry later; check status of providers."],
+          ["502", <C key="9b">EMPTY_RESPONSE</C>, "Every attempted model reported success but returned an empty answer (after the blank-answer retry and fallbacks). The attempts were paid for and are in History.", "Retry; if the answer was cut off, raise or omit max_tokens."],
           ["503", <C key="10">SERVICE_UNAVAILABLE</C>, "Authentication or usage limits couldn't be checked. The provider was not called.", "Retry shortly."],
           ["504", <C key="11">TIMEOUT</C>, "The provider didn't respond in time on every attempt.", "Retry, or lower max_tokens."],
         ]}
