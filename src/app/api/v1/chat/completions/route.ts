@@ -64,6 +64,7 @@ import type {
 import type { RoutingDecision as RoutingDecisionType } from "@/lib/routing/types";
 
 import { validateChatRequest } from "./validation";
+import { refreshSettings } from "@/lib/settings/store";
 
 // Force dynamic rendering — this endpoint must never be statically generated.
 export const dynamic = "force-dynamic";
@@ -400,6 +401,8 @@ function buildErrorResponse(
  * `error.code` and `error.message` are unchanged. Headers are preserved.
  */
 export async function POST(request: NextRequest) {
+  // Console setting overrides (cached 30 s; never throws).
+  await refreshSettings(prisma);
   const response = await handleChatCompletion(request);
 
   if (response.status < 400) {

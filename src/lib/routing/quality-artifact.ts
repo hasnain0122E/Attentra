@@ -11,6 +11,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { settingRaw } from "@/lib/settings/runtime";
 
 export type QualityArtifactMode = "off" | "on";
 
@@ -30,7 +31,7 @@ export interface QualityArtifact {
 }
 
 /** ROUTING_QUALITY_ARTIFACT → mode. Anything but "on" is "off". */
-export function qualityArtifactMode(raw = process.env.ROUTING_QUALITY_ARTIFACT): QualityArtifactMode {
+export function qualityArtifactMode(raw = settingRaw("ROUTING_QUALITY_ARTIFACT")): QualityArtifactMode {
   return (raw ?? "").trim().toLowerCase() === "on" ? "on" : "off";
 }
 

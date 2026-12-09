@@ -19,6 +19,7 @@
 
 import type { QualityArtifact } from "./quality-artifact";
 import type { ModelCandidate, ModelScore, RoutingTaskType } from "./types";
+import { settingRaw } from "@/lib/settings/runtime";
 
 export type DifficultyBand = "easy" | "medium" | "hard";
 
@@ -130,8 +131,8 @@ export const liveKey = (modelId: string, taskType: string) => `${modelId}|${task
  * Unset or invalid → undefined, i.e. today's behaviour.
  */
 export function liveSettingsFromEnv(
-  minRaw = process.env.ROUTING_LIVE_BAND_MIN_SAMPLES,
-  weightRaw = process.env.ROUTING_LIVE_WEIGHT,
+  minRaw = settingRaw("ROUTING_LIVE_BAND_MIN_SAMPLES"),
+  weightRaw = settingRaw("ROUTING_LIVE_WEIGHT"),
 ): LiveSettings | undefined {
   const out: LiveSettings = {};
   const min = Number(minRaw);
@@ -144,7 +145,7 @@ export function liveSettingsFromEnv(
 /**
  * ROUTING_QUALITY_MODE → mode. Anything unknown (or unset) is "off".
  */
-export function qualityMode(raw = process.env.ROUTING_QUALITY_MODE): QualityMode {
+export function qualityMode(raw = settingRaw("ROUTING_QUALITY_MODE")): QualityMode {
   const v = (raw ?? "").trim().toLowerCase();
   return v === "shadow" || v === "on" ? v : "off";
 }
@@ -258,7 +259,7 @@ export function liveEvidence(
 /**
  * Quality bar for a policy. ROUTING_QUALITY_BAR (0–1) overrides.
  */
-export function qualityBar(policy: string, raw = process.env.ROUTING_QUALITY_BAR): number {
+export function qualityBar(policy: string, raw = settingRaw("ROUTING_QUALITY_BAR")): number {
   if (raw !== undefined && raw.trim() !== "") {
     const v = Number(raw);
     if (Number.isFinite(v) && v >= 0 && v <= 1) return v;

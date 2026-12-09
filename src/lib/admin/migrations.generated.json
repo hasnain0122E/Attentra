@@ -1,0 +1,13 @@
+{
+  "migrations": [
+    "20260826192807_initial_attentra_schema",
+    "20260827102055_phase5_dynamic_pricing",
+    "20260902145640_add_prompt_response",
+    "20260903000000_add_personal_api_key_ownership",
+    "20261203000000_add_routing_outcomes",
+    "20261203010000_add_model_quality_prior",
+    "20261205000000_add_routing_artifact",
+    "20261205100000_add_model_unavailable_hold",
+    "20261209000000_admin_console"
+  ]
+}

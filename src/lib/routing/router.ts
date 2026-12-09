@@ -68,6 +68,7 @@ import {
 import { loadQualityTable } from "./quality-store";
 import { banditMode, hashSeed, runBandit, type BanditMode, type BanditResult } from "./bandit";
 import { banditGuardEnabled, loadGuardState, type GuardState } from "./bandit-guard";
+import { settingRaw } from "@/lib/settings/runtime";
 
 // ─────────────────────────────────────────────────────
 // TYPES
@@ -375,7 +376,7 @@ export async function routeWithDatabase(
     const filter = options?.overrides?.candidateFilter;
     const candidates = applyRoutingExclusions(
       filter ? loadResult.candidates.filter(filter) : loadResult.candidates,
-      parseRoutingExclusions(process.env.ROUTING_EXCLUDED_MODELS)
+      parseRoutingExclusions(settingRaw("ROUTING_EXCLUDED_MODELS"))
     );
 
     if (candidates.length === 0) {

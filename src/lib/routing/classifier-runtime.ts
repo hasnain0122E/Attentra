@@ -26,6 +26,7 @@ import {
   type TaskPrediction,
 } from "./classifier";
 import type { RoutingRequest } from "./types";
+import { settingRaw } from "@/lib/settings/runtime";
 
 export type ClassifierMode = "off" | "shadow" | "on";
 
@@ -44,13 +45,13 @@ export const MAX_EMBED_CHARS = 8000;
 const MODEL_CACHE_TTL_MS = 5 * 60_000;
 const EMBEDDING_CACHE_SIZE = 500;
 
-export function classifierMode(raw = process.env.ROUTING_CLASSIFIER_MODE): ClassifierMode {
+export function classifierMode(raw = settingRaw("ROUTING_CLASSIFIER_MODE")): ClassifierMode {
   const v = (raw ?? "").trim().toLowerCase();
   return v === "on" || v === "shadow" ? v : "off";
 }
 
 function minConfidence(): number {
-  const v = Number(process.env.ROUTING_CLASSIFIER_MIN_CONFIDENCE);
+  const v = Number(settingRaw("ROUTING_CLASSIFIER_MIN_CONFIDENCE"));
   return Number.isFinite(v) && v > 0 && v <= 1 ? v : DEFAULT_MIN_CONFIDENCE;
 }
 

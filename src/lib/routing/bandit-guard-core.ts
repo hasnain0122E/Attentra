@@ -7,6 +7,7 @@
  */
 
 import { SAFETY_MARGIN } from "./bandit";
+import { settingRaw } from "@/lib/settings/runtime";
 
 export const GUARD_WINDOW = 50;
 /** No trip before this many override outcomes in the current window. */
@@ -37,7 +38,7 @@ export interface GuardState {
   lastTripAt?: string;
 }
 
-export function banditGuardEnabled(raw = process.env.ROUTING_BANDIT_GUARD): boolean {
+export function banditGuardEnabled(raw = settingRaw("ROUTING_BANDIT_GUARD")): boolean {
   return (raw ?? "").trim().toLowerCase() !== "off";
 }
 

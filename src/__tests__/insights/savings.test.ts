@@ -96,26 +96,45 @@ describe("savings totals", () => {
 describe("quality rates and cost per good answer", () => {
   it("counts thumbs, fallbacks, cut-offs and good answers", () => {
     const outcome = { rating: null, errored: false, fallbackUsed: false, truncated: false, contentFiltered: false, regenerated: false };
+    const a = (n: number, modelId: string, success: boolean, errorCode: string | null = null) => ({
+      attemptNumber: n,
+      modelId,
+      providerName: "openai",
+      success,
+      errorCode,
+    });
     const rows = [
-      row({ id: "up", outcome: { ...outcome, rating: 1 } }),
-      row({ id: "down", outcome: { ...outcome, rating: -1 } }),
-      row({ id: "cut", outcome: { ...outcome, truncated: true } }),
-      row({ id: "fb", outcome: { ...outcome, fallbackUsed: true } }),
-      // Served by a different model than routed, no outcome row.
-      row({ id: "fb2", routedModelId: "m-other" }),
-      row({ id: "fail", status: "FAILED", actualCost: null, baselineCost: null }),
+      row({ id: "up", outcome: { ...outcome, rating: 1 }, attempts: [a(1, "m-cheap", true)] }),
+      row({ id: "down", outcome: { ...outcome, rating: -1 }, attempts: [a(1, "m-cheap", true)] }),
+      row({ id: "cut", outcome: { ...outcome, truncated: true }, attempts: [a(1, "m-cheap", true)] }),
+      // Fallback: a second model answered after the first one failed.
+      row({ id: "fb", attempts: [a(1, "m-cheap", false, "EMPTY_RESPONSE"), a(2, "m-big", true)] }),
+      // Retry on the same model is not a fallback.
+      row({ id: "retry", attempts: [a(1, "m-cheap", false, "EMPTY_RESPONSE"), a(2, "m-cheap", true)] }),
+      // Old request: served ≠ routed but no attempt log → unknown, not a fallback.
+      row({ id: "old", routedModelId: "m-other", outcome: { ...outcome, fallbackUsed: true } }),
+      row({ id: "fail", status: "FAILED", actualCost: null, baselineCost: null, attempts: [a(1, "m-cheap", false)] }),
     ];
     const { quality } = computeSavingsReport(rows, FROM, TO);
 
     expect(quality.thumbsUp).toBe(1);
     expect(quality.thumbsDown).toBe(1);
     expect(quality.thumbsUpRate).toBe(0.5);
-    expect(quality.fallbackRate).toBeCloseTo(2 / 6, 4);
-    expect(quality.truncatedRate).toBeCloseTo(1 / 6, 4);
-    expect(quality.errorRate).toBeCloseTo(1 / 6, 4);
-    // Good (≥ 0.75): up, fb (accepted), fb2 (accepted, no outcome). Not: down, cut (0.4), fail.
-    expect(quality.goodAnswers).toBe(3);
-    expect(quality.costPerGoodAnswer).toBeCloseTo(0.005 / 3, 8);
+    expect(quality.withAttempts).toBe(6);
+    expect(quality.fallbacks).toBe(1);
+    expect(quality.fallbackUnknown).toBe(1);
+    expect(quality.fallbackRate).toBeCloseTo(1 / 6, 4);
+    expect(quality.emptyAnswerRate).toBeCloseTo(2 / 6, 4);
+    expect(quality.truncatedRate).toBeCloseTo(1 / 7, 4);
+    expect(quality.errorRate).toBeCloseTo(1 / 7, 4);
+    // Good (≥ 0.75): up, fb, retry, old (accepted). Not: down, cut (0.4), fail.
+    expect(quality.goodAnswers).toBe(4);
+    expect(quality.costPerGoodAnswer).toBeCloseTo(0.006 / 4, 8);
+  });
+
+  it("marks requests without attempt rows as unknown in the CSV", () => {
+    const csv = toCsv([row({ attempts: [] })]);
+    expect(csv.trim().split(/\r?\n/)[1]).toContain(",unknown,");
   });
 });
 

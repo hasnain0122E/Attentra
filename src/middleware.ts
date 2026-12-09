@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { authConfig } from "@/auth.config";
+import { adminGate } from "@/lib/admin/gate";
 
 // Edge-safe auth instance — must NOT import @/auth (Prisma-backed).
 const { auth } = NextAuth(authConfig);
@@ -28,6 +29,11 @@ const BUSINESS_PREFIXES = ["/business"];
  */
 export default auth((req: NextAuthRequest) => {
   const { pathname } = req.nextUrl;
+
+  // Admin console: separate gate (cookie presence + IP allowlist here; the
+  // session itself is validated server-side on every page and route).
+  const admin = adminGate(req);
+  if (admin) return admin;
 
   // Public routes — no auth required
   if (

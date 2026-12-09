@@ -38,8 +38,7 @@ vi.mock("next/navigation", () => ({
 
 import { GET as businessReport } from "@/app/api/business/[businessId]/savings-report/route";
 import { GET as consumerReport } from "@/app/api/dashboard/savings-report/route";
-import { GET as adminInsights } from "@/app/api/admin/routing-insights/route";
-import { isAdminEmail, parseAdminEmails, readRoutingSettings, requireAdminOrNotFound } from "@/lib/insights/admin";
+import { readRoutingSettings } from "@/lib/insights/admin";
 
 const lastWhere = (): Record<string, unknown> => (fakePrisma.request.findMany.mock.calls as unknown as Array<[{ where: Record<string, unknown> }]>)[0][0].where;
 
@@ -114,52 +113,10 @@ describe("consumer savings report", () => {
   });
 });
 
-describe("admin routing insights", () => {
-  it("parses ADMIN_EMAILS case-insensitively; empty means nobody", () => {
-    expect([...parseAdminEmails(" A@x.com, b@y.com ,,")]).toEqual(["a@x.com", "b@y.com"]);
-    expect(isAdminEmail("a@X.com", "a@x.com")).toBe(true);
-    expect(isAdminEmail("a@x.com", "")).toBe(false);
-    expect(isAdminEmail("a@x.com", undefined)).toBe(false);
-    expect(isAdminEmail(null, "a@x.com")).toBe(false);
-  });
-
-  it("returns 404 from the API for signed-out users, non-admins and when unset", async () => {
-    mockAuth.mockResolvedValue(null);
-    expect((await adminInsights(req("/api/admin/routing-insights"))).status).toBe(404);
-
-    process.env.ADMIN_EMAILS = "boss@example.com";
-    mockAuth.mockResolvedValue({ user: { id: "u", email: "member@example.com" } });
-    expect((await adminInsights(req("/api/admin/routing-insights"))).status).toBe(404);
-
-    delete process.env.ADMIN_EMAILS;
-    mockAuth.mockResolvedValue({ user: { id: "u", email: "boss@example.com" } });
-    expect((await adminInsights(req("/api/admin/routing-insights"))).status).toBe(404);
-    expect(fakePrisma.request.findMany).not.toHaveBeenCalled();
-  });
-
-  it("serves admins", async () => {
-    process.env.ADMIN_EMAILS = "boss@example.com";
-    mockAuth.mockResolvedValue({ user: { id: "u", email: "Boss@Example.com" } });
-    const res = await adminInsights(req("/api/admin/routing-insights?days=7&synthetic=only"));
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.data.evalRun).toBeNull();
-    expect(body.data.settings.map((s: { name: string }) => s.name)).toContain("ROUTING_BANDIT_MODE");
-    expect(lastWhere().id).toEqual({ startsWith: "syn_" });
-  });
-
-  it("the page guard calls notFound() for non-admins and passes admins", async () => {
-    process.env.ADMIN_EMAILS = "boss@example.com";
-    mockAuth.mockResolvedValue({ user: { id: "u", email: "member@example.com" } });
-    await expect(requireAdminOrNotFound()).rejects.toBe(notFoundError);
-    mockAuth.mockResolvedValue(null);
-    await expect(requireAdminOrNotFound()).rejects.toBe(notFoundError);
-    mockAuth.mockResolvedValue({ user: { id: "u", email: "boss@example.com" } });
-    await expect(requireAdminOrNotFound()).resolves.toBe("boss@example.com");
-  });
-
+describe("routing settings summary", () => {
   it("shows routing switch values only", () => {
-    const settings = readRoutingSettings({ ROUTING_BANDIT_MODE: "shadow", OPENAI_API_KEY: "secret" } as unknown as NodeJS.ProcessEnv);
+    const env: Record<string, string> = { ROUTING_BANDIT_MODE: "shadow", OPENAI_API_KEY: "secret" };
+    const settings = readRoutingSettings((k) => env[k]);
     expect(settings.find((s) => s.name === "ROUTING_BANDIT_MODE")?.value).toBe("shadow");
     expect(settings.find((s) => s.name === "ROUTING_QUALITY_MODE")?.value).toBe("(unset)");
     expect(JSON.stringify(settings)).not.toContain("secret");

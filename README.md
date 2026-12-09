@@ -327,6 +327,17 @@ After provider execution, telemetry persistence is best-effort so a database log
 
 This reduces the risk of duplicate paid LLM executions while keeping routing history auditable.
 
+### Admin console
+
+Operators use a separate console at `/admin` (own login, layout and sessions; the product never links to it).
+
+- **Access:** emails in `ADMIN_EMAILS` (bootstrap admins) plus admins they add in the console. Everyone else gets 404.
+- **Sign-in:** Google sign-in, then a 6-digit code from an authenticator app (TOTP). First sign-in enrols the app and shows 10 one-time recovery codes. Five wrong codes lock that admin for 15 minutes. Needs `ADMIN_TOTP_KEY`.
+- **Sessions:** separate `attentra_admin` cookie (httpOnly, SameSite=Strict, path `/admin`), 30 minutes idle, 8 hours maximum. Signing out of the product ends it. Dangerous actions ask for a fresh code after 10 minutes.
+- **Settings:** routing and catalog switches can be overridden live. Resolution is console → env var → code default; servers pick up changes within 30 seconds. With no overrides, behaviour is exactly the env vars'.
+- **Audit:** every login, setting change and action is in the append-only audit log.
+- **Locked out:** a recovery code signs in once; a bootstrap admin can reset another admin's factor. If the last bootstrap admin loses both, run `npx tsx --env-file=.env.local scripts/admin-reset-factor.ts <email>` locally.
+
 ### Known limitation: live band evidence and difficulty v2
 
 Live outcome evidence for the quality predictor and the bandit is grouped by the legacy complexity level stored on each request (`LOW` → easy, `MEDIUM` → medium, `HIGH` → hard; see `src/lib/routing/quality-store.ts`), not by the difficulty-v2 band. With `ROUTING_DIFFICULTY_MODE=on`, routing picks the band from the v2 scorer, but the live evidence for that band still comes from requests filed under the legacy level, so the two can disagree for prompts where v2 and legacy bands differ. `shadow` and `off` are unaffected. The admin page (`/admin/routing`) shows how often the two bands differ.
