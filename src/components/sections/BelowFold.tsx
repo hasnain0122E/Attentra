@@ -1,70 +1,60 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { lazy, Suspense, type ComponentType } from "react";
 
 /*
- * Sections under the first screen load their code and mount only when they
- * come within ~one screen of the viewport. Until then a placeholder of about
- * the same height (carrying the anchor id) keeps the page length stable.
+ * Every section is rendered on the server, so its text and layout are in the HTML.
+ * The section's code is split out and only downloaded and hydrated once its
+ * placeholder comes near the viewport (or its anchor is opened). Until then the
+ * server markup stays as plain, inert HTML.
+ *
+ * Mechanism: React.lazy whose loader waits for visibility on the client. During
+ * hydration React keeps the server markup of the suspended boundary and hydrates
+ * it when the loader resolves.
  */
 
-function LazyMount({
-  id,
-  minHeight,
-  margin = 300,
-  Section,
-}: {
-  id?: string;
-  minHeight: number;
-  /** Mount this many px before the placeholder scrolls into view (negative: only once clearly visible). */
-  margin?: number;
-  Section: ComponentType;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
+type Loader = () => Promise<{ default: ComponentType }>;
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || mounted) return;
-    // Anchor links and old browsers: mount straight away.
-    if (typeof IntersectionObserver === "undefined" || (id && window.location.hash === `#${id}`)) {
-      setMounted(true);
+function whenVisible(key: string, margin: number): Promise<void> {
+  return new Promise((resolve) => {
+    const el = document.querySelector(`[data-hydrate="${key}"]`);
+    const anchor = el?.firstElementChild?.id || key;
+    if (!el || typeof IntersectionObserver === "undefined" || window.location.hash === `#${anchor}`) {
+      resolve();
       return;
     }
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
-          setMounted(true);
           io.disconnect();
+          resolve();
         }
       },
       { rootMargin: `${margin}px 0px` },
     );
     io.observe(el);
-    return () => io.disconnect();
-  }, [id, margin, mounted]);
-
-  if (mounted) return <Section />;
-  return <div ref={ref} id={id} aria-hidden style={{ minHeight }} />;
+  });
 }
 
-const RoutingEngineSection = dynamic(() => import("./RoutingEngine"), { ssr: false });
-const MeasuredResultsSection = dynamic(() => import("./MeasuredResults"), { ssr: false });
-const ModelFragmentationSection = dynamic(() => import("./ModelFragmentation"), { ssr: false });
-const HowItWorksSection = dynamic(() => import("./HowItWorks"), { ssr: false });
-const ProductDemoSection = dynamic(() => import("./ProductDemo"), { ssr: false });
-const WhyAttentraSection = dynamic(() => import("./WhyAttentra"), { ssr: false });
-const DeveloperIntegrationSection = dynamic(() => import("./DeveloperIntegration"), { ssr: false });
-const PricingSection = dynamic(() => import("./Pricing"), { ssr: false });
-const FinalCTASection = dynamic(() => import("./FinalCTA"), { ssr: false });
+function lazySection(key: string, load: Loader, intrinsicHeight: number, margin = 300) {
+  const Section = lazy(() => (typeof window === "undefined" ? load() : whenVisible(key, margin).then(load)));
+  return function LazySection() {
+    return (
+      <div data-hydrate={key} style={{ contentVisibility: "auto", containIntrinsicSize: `auto ${intrinsicHeight}px` }}>
+        <Suspense fallback={null}>
+          <Section />
+        </Suspense>
+      </div>
+    );
+  };
+}
 
-export const LazyRoutingEngine = () => <LazyMount id="engine" minHeight={900} margin={-80} Section={RoutingEngineSection} />;
-export const LazyMeasuredResults = () => <LazyMount id="results" minHeight={760} Section={MeasuredResultsSection} />;
-export const LazyModelFragmentation = () => <LazyMount minHeight={700} Section={ModelFragmentationSection} />;
-export const LazyHowItWorks = () => <LazyMount id="how-it-works" minHeight={800} Section={HowItWorksSection} />;
-export const LazyProductDemo = () => <LazyMount id="product-demo" minHeight={900} Section={ProductDemoSection} />;
-export const LazyWhyAttentra = () => <LazyMount minHeight={700} Section={WhyAttentraSection} />;
-export const LazyDeveloperIntegration = () => <LazyMount minHeight={800} Section={DeveloperIntegrationSection} />;
-export const LazyPricing = () => <LazyMount minHeight={900} Section={PricingSection} />;
-export const LazyFinalCTA = () => <LazyMount minHeight={500} Section={FinalCTASection} />;
+export const LazyRoutingEngine = lazySection("engine", () => import("./RoutingEngine"), 900, -80);
+export const LazyMeasuredResults = lazySection("results", () => import("./MeasuredResults"), 760);
+export const LazyModelFragmentation = lazySection("fragmentation", () => import("./ModelFragmentation"), 700);
+export const LazyHowItWorks = lazySection("how-it-works", () => import("./HowItWorks"), 800);
+export const LazyProductDemo = lazySection("product-demo", () => import("./ProductDemo"), 900);
+export const LazyWhyAttentra = lazySection("why", () => import("./WhyAttentra"), 700);
+export const LazyDeveloperIntegration = lazySection("developers", () => import("./DeveloperIntegration"), 800);
+export const LazyPricing = lazySection("pricing", () => import("./Pricing"), 900);
+export const LazyFinalCTA = lazySection("final-cta", () => import("./FinalCTA"), 500);

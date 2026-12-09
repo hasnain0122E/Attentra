@@ -21,18 +21,15 @@ export type DeviceTier = {
 };
 
 /**
- * Only call from components that render on the client alone (ssr: false), or read
- * the value after mount, so server and client markup agree.
+ * Starts as the plain desktop tier on the server and on the first client render so
+ * server-rendered markup hydrates cleanly, then reads the real device after mount.
  */
 export function useDeviceTier(): DeviceTier {
-  const [tier, setTier] = useState<DeviceTier>(() => {
-    if (typeof window === "undefined") return { phone: false, rich: false };
-    const phone = !window.matchMedia("(min-width: 768px)").matches;
-    return { phone, rich: !phone && !isLiteDevice() };
-  });
+  const [tier, setTier] = useState<DeviceTier>({ phone: false, rich: false });
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px)");
     const update = () => setTier({ phone: !mq.matches, rich: mq.matches && !isLiteDevice() });
+    update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);

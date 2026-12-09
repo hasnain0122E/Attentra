@@ -52,7 +52,7 @@ export default function BusinessShell({
         />
 
         <main className="w-full">
-          <div className="mx-auto w-full max-w-[1600px] px-4 pb-12 pt-5 sm:px-6 sm:pb-14 sm:pt-6 lg:px-8 lg:pb-16 lg:pt-7 2xl:px-10">
+          <div className="mx-auto w-full max-w-[1600px] px-5 pb-12 pt-5 sm:px-6 sm:pb-14 sm:pt-6 lg:px-8 lg:pb-16 lg:pt-7 2xl:px-10">
             {children}
           </div>
         </main>

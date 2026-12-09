@@ -23,7 +23,7 @@ export default function BusinessApiKeyMetric({
       {accent && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 attentra-blob rounded-full bg-[var(--color-accent)] opacity-[0.10] blur-[40px]"
+          className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[var(--color-accent)] opacity-[0.10] blur-[40px]"
         />
       )}
 
