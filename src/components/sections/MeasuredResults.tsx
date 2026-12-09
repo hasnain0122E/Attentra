@@ -26,7 +26,7 @@ export default function MeasuredResults() {
   const reduced = useReducedMotion() ?? false;
 
   return (
-    <section id="results" className="relative bg-[var(--color-background)] py-24 sm:py-32">
+    <section id="results" className="relative bg-[var(--color-background)] py-16 sm:py-32">
       <div className="attentra-container">
         <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--color-foreground-secondary)]">
           <span className="text-[var(--color-accent-deep)]">02</span> / Measured results
@@ -35,7 +35,7 @@ export default function MeasuredResults() {
         <div className="mt-6 grid gap-14 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
           {/* The headline number */}
           <div>
-            <h2 className="font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] text-[var(--color-foreground)] sm:text-5xl lg:text-[3.4rem]">
+            <h2 className="font-display text-[1.75rem] font-semibold leading-[1.02] tracking-[-0.04em] text-[var(--color-foreground)] sm:text-5xl lg:text-[3.4rem]">
               Same answers.
               <br />
               A smaller bill.

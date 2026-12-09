@@ -35,7 +35,7 @@ export default function ModelFragmentation() {
   return (
     <section
       id="product"
-      className="attentra-atmosphere attendra-atmosphere-medium relative overflow-hidden bg-[var(--color-background)] py-24 sm:py-28 lg:py-32"
+      className="attentra-atmosphere attendra-atmosphere-medium relative overflow-hidden bg-[var(--color-background)] py-16 sm:py-28 lg:py-32"
     >
       {/* =====================================================
           BACKGROUND
@@ -45,9 +45,9 @@ export default function ModelFragmentation() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
       >
-        <div className="absolute left-[-15rem] top-[20%] h-[32rem] w-[32rem] rounded-full bg-[var(--color-accent-soft)] opacity-30 blur-[120px]" />
+        <div className="absolute left-[-15rem] top-[20%] h-[32rem] w-[32rem] attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-30 attentra-glow blur-[120px]" />
 
-        <div className="absolute right-[-15rem] bottom-[10%] h-[32rem] w-[32rem] rounded-full bg-white opacity-80 blur-[120px]" />
+        <div className="absolute right-[-15rem] bottom-[10%] h-[32rem] w-[32rem] attentra-blob rounded-full bg-white opacity-80 attentra-glow blur-[120px]" />
       </div>
 
       <div className="attentra-container relative">
@@ -70,7 +70,7 @@ export default function ModelFragmentation() {
             </p>
             </div>
 
-            <h2 className="mt-6 max-w-xl text-4xl font-semibold leading-[1.02] tracking-[-0.045em] text-[var(--color-foreground)] sm:text-5xl lg:text-6xl">
+            <h2 className="mt-6 max-w-xl text-[1.75rem] font-semibold leading-[1.02] tracking-[-0.045em] text-[var(--color-foreground)] sm:text-5xl lg:text-6xl">
               Different requests need different models.
             </h2>
           </motion.div>

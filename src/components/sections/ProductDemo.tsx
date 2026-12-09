@@ -146,7 +146,7 @@ export default function ProductDemo() {
   return (
     <section
       id="product-demo"
-      className="attentra-atmosphere attendra-atmosphere-strong relative overflow-hidden bg-white py-24 sm:py-28 lg:py-32"
+      className="attentra-atmosphere attendra-atmosphere-strong relative overflow-hidden bg-white py-16 sm:py-28 lg:py-32"
     >
       {/* =====================================================
           ATMOSPHERE
@@ -156,9 +156,9 @@ export default function ProductDemo() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
       >
-        <div className="absolute left-1/2 top-[-15rem] h-[34rem] w-[34rem] -translate-x-1/2 rounded-full bg-[var(--color-accent-soft)] opacity-20 blur-[140px]" />
+        <div className="absolute left-1/2 top-[-15rem] h-[34rem] w-[34rem] -translate-x-1/2 attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-20 attentra-glow blur-[140px]" />
 
-        <div className="absolute bottom-[-15rem] right-[-10rem] h-[28rem] w-[28rem] rounded-full bg-[var(--color-accent-soft)] opacity-10 blur-[130px]" />
+        <div className="absolute bottom-[-15rem] right-[-10rem] h-[28rem] w-[28rem] attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-10 attentra-glow blur-[130px]" />
       </div>
 
       <div className="attentra-container relative">
@@ -187,7 +187,7 @@ export default function ProductDemo() {
               duration: 0.7,
               delay: 0.1,
             }}
-            className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-0.055em] text-[var(--color-foreground)] sm:text-5xl lg:text-6xl"
+            className="mt-6 text-[1.75rem] font-semibold leading-[1.02] tracking-[-0.055em] text-[var(--color-foreground)] sm:text-5xl lg:text-6xl"
           >
             Give it a task.
             <br />
@@ -253,7 +253,7 @@ export default function ProductDemo() {
                   Attentra
                 </div>
 
-                <div className="font-mono text-[8px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
+                <div className="font-mono text-[10px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
                   ROUTING PLAYGROUND
                 </div>
               </div>
@@ -262,7 +262,7 @@ export default function ProductDemo() {
             <div className="flex items-center gap-2 rounded-full border border-[var(--color-success)]/20 bg-[var(--color-success-soft)] px-3 py-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-success)] shadow-[0_0_7px_var(--color-success)]" />
 
-              <span className="font-mono text-[9px] text-[var(--color-success)]">
+              <span className="font-mono text-[10px] text-[var(--color-success)]">
                 SIMULATION
               </span>
             </div>
@@ -280,7 +280,7 @@ export default function ProductDemo() {
             <div className="border-b border-[var(--color-border)] p-6 sm:p-8 lg:border-b-0 lg:border-r lg:p-10">
               <div className="flex items-start justify-between">
                 <div>
-                  <div className="font-mono text-[9px] tracking-[0.13em] text-[var(--color-foreground-muted)]">
+                  <div className="font-mono text-[10px] tracking-[0.13em] text-[var(--color-foreground-muted)]">
                     01 / REQUEST
                   </div>
 
@@ -298,11 +298,11 @@ export default function ProductDemo() {
 
               <div className="mt-7 rounded-2xl border border-[var(--color-border)] bg-white p-4 transition-colors focus-within:border-[var(--color-accent)]/40">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="font-mono text-[8px] tracking-[0.12em] text-[var(--color-foreground-muted)]">
+                  <span className="font-mono text-[10px] tracking-[0.12em] text-[var(--color-foreground-muted)]">
                     PROMPT
                   </span>
 
-                  <span className="text-[9px] text-[var(--color-foreground-muted)]">
+                  <span className="text-[10px] text-[var(--color-foreground-muted)]">
                     {promptTokens} tokens
                   </span>
                 </div>
@@ -379,7 +379,7 @@ export default function ProductDemo() {
                   }`}
                 />
 
-                <span className="font-mono text-[8px] tracking-[0.08em] text-[var(--color-foreground-muted)]">
+                <span className="font-mono text-[10px] tracking-[0.08em] text-[var(--color-foreground-muted)]">
                   {isRouting
                     ? "ANALYZING REQUEST"
                     : "READY TO ROUTE"}
@@ -468,7 +468,7 @@ export default function ProductDemo() {
                           />
                         </div>
 
-                        <p className="mt-3 font-mono text-[8px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
+                        <p className="mt-3 font-mono text-[10px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
                           ATTENTRA ROUTING ENGINE
                         </p>
                       </div>
@@ -481,7 +481,7 @@ export default function ProductDemo() {
 
               <div className="flex items-start justify-between">
                 <div>
-                  <div className="font-mono text-[9px] tracking-[0.13em] text-[var(--color-foreground-muted)]">
+                  <div className="font-mono text-[10px] tracking-[0.13em] text-[var(--color-foreground-muted)]">
                     02 / DECISION
                   </div>
 
@@ -495,7 +495,7 @@ export default function ProductDemo() {
                     key={hasRouted ? "simulated" : "waiting"}
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="rounded-full bg-[var(--color-success-soft)] px-3 py-1.5 text-[9px] font-medium text-[var(--color-success)]"
+                    className="rounded-full bg-[var(--color-success-soft)] px-3 py-1.5 text-[10px] font-medium text-[var(--color-success)]"
                   >
                     {hasRouted ? "SIMULATED" : "WAITING"}
                   </motion.span>
@@ -587,11 +587,11 @@ export default function ProductDemo() {
 
               <div className="mt-6">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="font-mono text-[8px] tracking-[0.12em] text-[var(--color-foreground-muted)]">
+                  <span className="font-mono text-[10px] tracking-[0.12em] text-[var(--color-foreground-muted)]">
                     MODEL COMPARISON
                   </span>
 
-                  <span className="text-[9px] text-[var(--color-foreground-muted)]">
+                  <span className="text-[10px] text-[var(--color-foreground-muted)]">
                     {models.length} candidates
                   </span>
                 </div>
@@ -621,14 +621,14 @@ export default function ProductDemo() {
                 className="text-[var(--color-accent)]"
               />
 
-              <span className="font-mono text-[8px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
+              <span className="font-mono text-[10px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
                 {isRouting
                   ? "SIMULATING DECISION..."
                   : "SIMULATED DECISION · ILLUSTRATIVE FIGURES"}
               </span>
             </div>
 
-            <span className="font-mono text-[8px] text-[var(--color-foreground-muted)]">
+            <span className="font-mono text-[10px] text-[var(--color-foreground-muted)]">
               SIMULATION MODE · NO API REQUIRED
             </span>
           </div>
@@ -692,7 +692,7 @@ function SelectField({
         disabled ? "opacity-60" : "focus-within:border-[var(--color-accent)]/40"
       }`}
     >
-      <span className="font-mono text-[8px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
+      <span className="font-mono text-[10px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
         {label.toUpperCase()}
       </span>
 
@@ -737,7 +737,7 @@ function ResultMetric({
       <div className="flex items-center gap-1 text-[var(--color-accent)]">
         {icon}
 
-        <span className="font-mono text-[7px] tracking-[0.08em]">
+        <span className="font-mono text-[10px] tracking-[0.08em]">
           {label}
         </span>
       </div>
@@ -803,7 +803,7 @@ function ModelRow({
             {model.name}
           </div>
 
-          <div className="mt-0.5 text-[9px] text-[var(--color-foreground-muted)]">
+          <div className="mt-0.5 text-[10px] text-[var(--color-foreground-muted)]">
             {model.provider}
           </div>
         </div>
@@ -811,7 +811,7 @@ function ModelRow({
 
       <div className="flex shrink-0 items-center gap-4 text-right">
         <div className="hidden sm:block">
-          <div className="font-mono text-[8px] text-[var(--color-foreground-muted)]">
+          <div className="font-mono text-[10px] text-[var(--color-foreground-muted)]">
             PROFILE
           </div>
 
@@ -821,7 +821,7 @@ function ModelRow({
         </div>
 
         <div>
-          <div className="font-mono text-[8px] text-[var(--color-foreground-muted)]">
+          <div className="font-mono text-[10px] text-[var(--color-foreground-muted)]">
             EST. LATENCY
           </div>
 
@@ -831,7 +831,7 @@ function ModelRow({
         </div>
 
         <div>
-          <div className="font-mono text-[8px] text-[var(--color-foreground-muted)]">
+          <div className="font-mono text-[10px] text-[var(--color-foreground-muted)]">
             EST. COST
           </div>
 

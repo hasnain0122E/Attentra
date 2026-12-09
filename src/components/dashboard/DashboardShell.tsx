@@ -55,7 +55,7 @@ export default function DashboardShell({
           <div
             className={[
               "mx-auto w-full max-w-[1600px]",
-              "px-4 pb-12 pt-5",
+              "px-5 pb-12 pt-5",
               "sm:px-6 sm:pb-14 sm:pt-6",
               "lg:px-8 lg:pb-16 lg:pt-7",
               "2xl:px-10",

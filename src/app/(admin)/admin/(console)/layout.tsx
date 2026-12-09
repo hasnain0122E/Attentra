@@ -15,7 +15,7 @@ export default async function AdminConsoleLayout({ children }: { children: React
   const overridden = overriddenKeys();
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 lg:flex-row lg:px-6">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-6 sm:px-6 lg:flex-row lg:px-8">
       <aside className="lg:sticky lg:top-6 lg:h-fit lg:w-56 lg:shrink-0">
         <div className="mb-4 flex items-center gap-2 px-1">
           <span className="font-reservation text-[1.25rem] tracking-[-0.03em]">Attentra Admin</span>

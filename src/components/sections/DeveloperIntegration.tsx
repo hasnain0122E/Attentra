@@ -89,9 +89,9 @@ export default function DeveloperIntegration() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       >
-        <div className="absolute right-[-18rem] top-[10%] h-[36rem] w-[36rem] rounded-full bg-[var(--color-accent)] opacity-[0.10] blur-[140px]" />
+        <div className="absolute right-[-18rem] top-[10%] h-[36rem] w-[36rem] attentra-blob rounded-full bg-[var(--color-accent)] opacity-[0.10] attentra-glow blur-[140px]" />
 
-        <div className="absolute bottom-[5%] left-[-18rem] h-[32rem] w-[32rem] rounded-full bg-[var(--color-accent)] opacity-[0.07] blur-[140px]" />
+        <div className="absolute bottom-[5%] left-[-18rem] h-[32rem] w-[32rem] attentra-blob rounded-full bg-[var(--color-accent)] opacity-[0.07] attentra-glow blur-[140px]" />
       </div>
 
       <div className="attentra-container relative z-10 min-w-0">
@@ -144,7 +144,7 @@ export default function DeveloperIntegration() {
               duration: 0.7,
               delay: 0.1,
             }}
-            className="min-w-0 max-w-4xl text-4xl font-semibold leading-[1.02] tracking-[-0.055em] text-white sm:text-5xl lg:text-6xl">
+            className="min-w-0 max-w-4xl text-[1.75rem] font-semibold leading-[1.02] tracking-[-0.055em] text-white sm:text-5xl lg:text-6xl">
             Two settings to change.
             <br className="hidden sm:block" />
 
@@ -188,7 +188,7 @@ export default function DeveloperIntegration() {
               <span className="h-2 w-2 rounded-full bg-[#D8DAD8]" />
             </div>
 
-            <div className="font-mono text-[7px] tracking-[0.12em] text-white/35 sm:text-[8px]">
+            <div className="font-mono text-[10px] tracking-[0.12em] text-white/35 sm:text-[10px]">
               ATTENTRA / QUICKSTART
             </div>
 
@@ -206,7 +206,7 @@ export default function DeveloperIntegration() {
                 ===================================================== */}
 
             <div className="min-w-0 border-b border-[var(--color-dark-border)] p-5 sm:p-8 lg:border-b-0 lg:border-r lg:p-10">
-              <div className="font-mono text-[8px] tracking-[0.12em] text-white/35">
+              <div className="font-mono text-[10px] tracking-[0.12em] text-white/35">
                 INTEGRATION
               </div>
 
@@ -285,7 +285,7 @@ export default function DeveloperIntegration() {
                     />
                   </span>
 
-                  <span className="truncate font-mono text-[8px] tracking-[0.1em] text-white/50">
+                  <span className="truncate font-mono text-[10px] tracking-[0.1em] text-white/50">
                     QUICKSTART.JS
                   </span>
                 </div>
@@ -293,7 +293,7 @@ export default function DeveloperIntegration() {
                 <button
                   type="button"
                   onClick={copyCode}
-                  className="flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 font-mono text-[8px] text-white/60 transition-colors hover:border-white/20 hover:text-white active:scale-[0.98]"
+                  className="flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 font-mono text-[10px] text-white/60 transition-colors hover:border-white/20 hover:text-white active:scale-[0.98]"
                 >
                   {copied ? (
                     <>
@@ -328,8 +328,8 @@ export default function DeveloperIntegration() {
                   }}
                   className={[
                     "min-h-10 min-w-0 cursor-pointer rounded-md px-2 py-2",
-                    "font-mono text-[7px] tracking-[0.06em]",
-                    "transition-all active:scale-[0.98] sm:text-[8px]",
+                    "font-mono text-[10px] tracking-[0.06em]",
+                    "transition-all active:scale-[0.98] sm:text-[10px]",
                     !showAfter
                       ? "bg-white/10 text-white"
                       : "text-white/35 hover:text-white/60",
@@ -346,8 +346,8 @@ export default function DeveloperIntegration() {
                   }}
                   className={[
                     "min-h-10 min-w-0 cursor-pointer rounded-md px-2 py-2",
-                    "font-mono text-[7px] tracking-[0.06em]",
-                    "transition-all active:scale-[0.98] sm:text-[8px]",
+                    "font-mono text-[10px] tracking-[0.06em]",
+                    "transition-all active:scale-[0.98] sm:text-[10px]",
                     showAfter
                       ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
                       : "text-white/35 hover:text-white/60",
@@ -423,7 +423,7 @@ export default function DeveloperIntegration() {
 
                     <div className="flex min-w-0 items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="font-mono text-[7px] tracking-[0.12em] text-white/40">
+                        <div className="font-mono text-[10px] tracking-[0.12em] text-white/40">
                           WHAT COMES BACK · EXAMPLE
                         </div>
 
@@ -445,7 +445,7 @@ export default function DeveloperIntegration() {
                           className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]"
                         />
 
-                        <span className="font-mono text-[8px] text-[var(--color-accent)]">
+                        <span className="font-mono text-[10px] text-[var(--color-accent)]">
                           ROUTED
                         </span>
                       </div>
@@ -463,11 +463,11 @@ export default function DeveloperIntegration() {
                         </div>
 
                         <div className="min-w-0">
-                          <div className="truncate font-mono text-[9px] font-medium text-white">
+                          <div className="truncate font-mono text-[10px] font-medium text-white">
                             {selectedModel.name}
                           </div>
 
-                          <div className="mt-0.5 truncate text-[8px] text-white/35">
+                          <div className="mt-0.5 truncate text-[10px] text-white/35">
                             {selectedModel.reason}
                           </div>
                         </div>
@@ -540,7 +540,7 @@ export default function DeveloperIntegration() {
 
                           <span
                             className={[
-                              "font-mono text-[7px]",
+                              "font-mono text-[10px]",
                               index === activeModel
                                 ? "text-white/60"
                                 : "text-white/25",
@@ -577,7 +577,7 @@ export default function DeveloperIntegration() {
                     </div>
 
                     <div className="min-w-0">
-                      <div className="font-mono text-[7px] tracking-[0.12em] text-white/25">
+                      <div className="font-mono text-[10px] tracking-[0.12em] text-white/25">
                         DIRECT REQUEST
                       </div>
 
@@ -616,7 +616,7 @@ function IntegrationStep({
     <div className="flex min-w-0 gap-4">
       <div
         className={[
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-[8px]",
+          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-[10px]",
           active
             ? "bg-[var(--color-accent)]/10 text-[var(--color-accent)]"
             : "bg-white/[0.04] text-white/35",
@@ -664,11 +664,11 @@ function ConsoleMetric({
       </span>
 
       <div className="min-w-0">
-        <div className="truncate font-mono text-[8px] text-white/60">
+        <div className="truncate font-mono text-[10px] text-white/60">
           {value}
         </div>
 
-        <div className="mt-0.5 truncate font-mono text-[6px] tracking-[0.08em] text-white/20">
+        <div className="mt-0.5 truncate font-mono text-[10px] tracking-[0.08em] text-white/20">
           {label}
         </div>
       </div>

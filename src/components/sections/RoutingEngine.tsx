@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ArrowsClockwise, Pause, Play, WarningCircle } from "@/components/icons";
 import { ProviderLogo } from "@/components/icons/ProviderLogo";
@@ -17,6 +17,7 @@ import {
   type Candidate,
   type Scenario,
 } from "@/lib/marketing/examples";
+import { useDeviceTier } from "@/lib/ui/device";
 
 /*
  * The routing engine: one request, eight steps, drawn as a signal board.
@@ -46,7 +47,9 @@ const RESUME_MS = 8000;
 const ROW_H = 56;
 const ROW_GAP = 8;
 const ROWS = 6;
-const RAIL_H = ROWS * ROW_H + (ROWS - 1) * ROW_GAP;
+const MOBILE_ROWS = 4;
+const railHeight = (rows: number) => rows * ROW_H + (rows - 1) * ROW_GAP;
+const RAIL_H = railHeight(ROWS);
 const rowY = (i: number) => i * (ROW_H + ROW_GAP) + ROW_H / 2;
 
 /** Model · est. cost · quality meter, shared by the header, the rails and the good-enough overlay. */
@@ -93,7 +96,7 @@ function caption(s: Scenario, step: number): string {
   }
 }
 
-/** Typewriter for the active request, only while step 1 animates. */
+/** Typewriter for the active request, only while step 1 animates. One rAF loop, no timers. */
 function useTyped(text: string, active: boolean) {
   const [n, setN] = useState(text.length);
   useEffect(() => {
@@ -102,22 +105,36 @@ function useTyped(text: string, active: boolean) {
       return;
     }
     setN(0);
-    const id = window.setInterval(() => {
-      setN((v) => {
-        if (v >= text.length) {
-          window.clearInterval(id);
-          return v;
-        }
-        return v + 2;
-      });
-    }, 18);
-    return () => window.clearInterval(id);
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const next = Math.min(text.length, Math.floor((now - start) / 9));
+      setN((v) => (v === next ? v : next));
+      if (next < text.length) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [text, active]);
   return text.slice(0, n);
 }
 
+/** Phones show four models: the pick, the answer, the baseline and the most telling others, in original order. */
+function trimForPhone(s: Scenario): Scenario {
+  if (s.candidates.length <= MOBILE_ROWS) return s;
+  const keep = new Set<string>([s.selected, s.outcome?.answeredBy ?? s.selected, EXAMPLE_BASELINE]);
+  const rest = s.candidates
+    .filter((c) => !keep.has(c.key))
+    .sort((x, y) => Number(Boolean(y.blocked)) - Number(Boolean(x.blocked)) || y.quality - x.quality);
+  for (const c of rest) {
+    if (keep.size >= MOBILE_ROWS) break;
+    keep.add(c.key);
+  }
+  return { ...s, candidates: s.candidates.filter((c) => keep.has(c.key)) };
+}
+
 export default function RoutingEngine() {
   const reduced = useReducedMotion() ?? false;
+  const { phone, rich } = useDeviceTier();
   const rootRef = useRef<HTMLDivElement>(null);
   const inView = useInView(rootRef, { amount: 0.35 });
 
@@ -132,8 +149,12 @@ export default function RoutingEngine() {
   const engaged = useRef(false); // pointer over or focus inside a tab/step
   const resumeTimer = useRef<number | undefined>(undefined);
 
-  const scenario = SCENARIOS[scenarioIndex]!;
+  const baseScenario = SCENARIOS[scenarioIndex]!;
+  const scenario = useMemo(() => (phone ? trimForPhone(baseScenario) : baseScenario), [phone, baseScenario]);
+  const rows = scenario.candidates.length;
   const animate = !reduced;
+  // Phones keep the loop but skip comets, glows, wipes and delays: states just cross-fade.
+  const fx = animate && !phone;
   // Loops through every example forever. It holds while the user interacts, the section is
   // off-screen (IntersectionObserver via useInView) or the browser tab is hidden.
   const running = animate && started && playing && inView && !held && !tabHidden;
@@ -223,7 +244,7 @@ export default function RoutingEngine() {
   };
 
   const live = animate && started;
-  const typed = useTyped(scenario.request, live && step === 1);
+  const typed = useTyped(scenario.request, live && step === 1 && !phone);
   const show = (n: number) => step >= n;
   const savedPct = Math.round((1 - finalCost(scenario) / baselineCost(scenario)) * 100);
   const answeredKey = scenario.outcome?.answeredBy ?? scenario.selected;
@@ -251,7 +272,7 @@ export default function RoutingEngine() {
             WebkitMaskImage: "radial-gradient(ellipse 70% 60% at 50% 55%, black 30%, transparent 80%)",
           }}
         />
-        <div className="absolute left-1/2 top-[58%] h-[34rem] w-[60rem] max-w-[140vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d97745] opacity-[0.11] blur-[140px]" />
+        <div className="absolute left-1/2 top-[58%] h-[34rem] w-[60rem] max-w-[140vw] -translate-x-1/2 -translate-y-1/2 attentra-blob rounded-full bg-[#d97745] opacity-[0.11] attentra-glow blur-[140px]" />
       </div>
 
       <div className="attentra-container">
@@ -263,7 +284,7 @@ export default function RoutingEngine() {
             </p>
             <h2
               id="engine-title"
-              className="mt-5 font-display text-4xl font-semibold leading-[1.02] tracking-[-0.035em] sm:text-5xl lg:text-[3.6rem]"
+              className="mt-5 font-display text-[1.75rem] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-5xl lg:text-[3.6rem]"
             >
               Watch one request
               <br />
@@ -359,17 +380,19 @@ export default function RoutingEngine() {
                 </div>
 
               <div className="flex items-stretch">
-              <Gutter
-                side="in"
-                step={step}
-                selectedIndex={selectedIndex}
-                fallbackIndex={rerouted && scenario.outcome?.kind === "fallback" ? answeredIndex : -1}
-                animate={animate}
-                scenarioId={scenario.id}
-              />
+              {!phone && (
+                <Gutter
+                  side="in"
+                  step={step}
+                  selectedIndex={selectedIndex}
+                  fallbackIndex={rerouted && scenario.outcome?.kind === "fallback" ? answeredIndex : -1}
+                  animate={animate}
+                  scenarioId={scenario.id}
+                />
+              )}
 
               <div className="min-w-0 flex-1">
-                <div className="relative" style={{ height: RAIL_H }}>
+                <div className="relative" style={{ height: railHeight(rows) }}>
                   {/* Good-enough line across the quality column */}
                   <div className={`pointer-events-none absolute inset-0 z-20 grid ${COLS} gap-3 px-3`}>
                     <span />
@@ -406,22 +429,25 @@ export default function RoutingEngine() {
                       scenario={scenario}
                       step={step}
                       phase={phase}
-                      animate={animate}
+                      animate={fx}
+                      rows={rows}
                       rerouted={rerouted}
                     />
                   ))}
                 </div>
               </div>
-              <Gutter
-                side="out"
-                step={step}
-                selectedIndex={answeredIndex}
-                fallbackIndex={-1}
-                animate={animate}
-                scenarioId={scenario.id}
-                reachedAt={6}
-                phaseReady={!scenario.outcome || phase === 1}
-              />
+              {!phone && (
+                <Gutter
+                  side="out"
+                  step={step}
+                  selectedIndex={answeredIndex}
+                  fallbackIndex={-1}
+                  animate={animate}
+                  scenarioId={scenario.id}
+                  reachedAt={6}
+                  phaseReady={!scenario.outcome || phase === 1}
+                />
+              )}
               </div>
             </div>
 
@@ -440,7 +466,7 @@ export default function RoutingEngine() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-mono text-[15px] font-medium">
-                        {live ? (
+                        {live && rich ? (
                           <DecryptedText
                             key={`${scenario.id}-name`}
                             text={answered.name}
@@ -467,7 +493,7 @@ export default function RoutingEngine() {
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <Metric label="Actual cost">
                   {show(7) ? (
-                    live ? (
+                    live && rich ? (
                       <CountUp
                         key={`${scenario.id}-cost`}
                         to={finalCost(scenario)}
@@ -485,7 +511,7 @@ export default function RoutingEngine() {
                 </Metric>
                 <Metric label="Saved" tone="green">
                   {show(7) ? (
-                    live ? (
+                    live && rich ? (
                       <CountUp key={`${scenario.id}-saved`} to={savedPct} suffix="%" duration={1.1} trigger="load" />
                     ) : (
                       `${savedPct}%`
@@ -541,7 +567,7 @@ export default function RoutingEngine() {
               strokeDasharray="4 6"
               vectorEffect="non-scaling-stroke"
             />
-            {show(8) && live && (
+            {show(8) && live && !phone && (
               <motion.path
                 key={`${scenario.id}-learn`}
                 d="M920 2 C 920 34, 880 36, 800 36 L 200 36 C 120 36, 80 34, 80 2"
@@ -602,10 +628,10 @@ export default function RoutingEngine() {
                         <span className="relative block h-[3px] overflow-hidden rounded-full bg-white/10">
                           <span
                             key={current && running ? `${scenario.id}-${n}-run` : `${n}-${done || current}`}
-                            className="absolute inset-y-0 left-0 rounded-full"
+                            className="absolute inset-0 origin-left rounded-full"
                             style={{
                               background: C.accent,
-                              width: done || (current && !running) ? "100%" : current ? undefined : "0%",
+                              transform: done || (current && !running) ? "scaleX(1)" : current ? undefined : "scaleX(0)",
                               animation: current && running ? `attentra-fill ${stepMs(n)}ms linear forwards` : undefined,
                             }}
                           />
@@ -669,7 +695,7 @@ function Readout({
       animate={{ opacity: visible ? 1 : 0.2 }}
       className={["min-w-0 rounded-lg bg-white/[0.045] px-2 py-1.5", wide ? "col-span-2" : ""].join(" ")}
     >
-      <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/55">{label}</dt>
+      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/55">{label}</dt>
       <dd className="mt-0.5 truncate text-[11.5px] font-medium text-white/90">{value}</dd>
       {meter && (
         <span aria-hidden className="mt-1 flex gap-0.5">
@@ -689,7 +715,7 @@ function Readout({
 function Metric({ label, tone, children }: { label: string; tone?: "green"; children: React.ReactNode }) {
   return (
     <div className="min-w-0 rounded-lg bg-white/[0.045] px-2.5 py-2">
-      <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/55">{label}</p>
+      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/55">{label}</p>
       <p className="mt-1 truncate font-mono text-[17px] font-medium tabular-nums" style={{ color: tone === "green" ? C.green : "#fff" }}>
         {children}
       </p>
@@ -807,6 +833,7 @@ function Rail({
   step,
   phase,
   animate,
+  rows,
   rerouted,
 }: {
   index: number;
@@ -815,6 +842,7 @@ function Rail({
   step: number;
   phase: number;
   animate: boolean;
+  rows: number;
   rerouted: boolean;
 }) {
   const m = EXAMPLE_MODELS[c.key];
@@ -871,13 +899,13 @@ function Rail({
         style={{
           borderColor: glow ? `${glow}88` : "transparent",
           background: glow ? `linear-gradient(90deg, ${glow}26, ${glow}0a 60%, transparent)` : "transparent",
-          boxShadow: glow ? `inset 0 0 0 1px ${glow}33, 0 0 28px ${glow}22` : undefined,
+          boxShadow: glow && animate ? `inset 0 0 0 1px ${glow}33, 0 0 28px ${glow}22` : undefined,
         }}
       />
       <div
         aria-hidden
         className="absolute inset-x-3 bottom-[-4px] h-px"
-        style={{ background: index < ROWS - 1 ? "rgba(255,255,255,0.06)" : "transparent" }}
+        style={{ background: index < rows - 1 ? "rgba(255,255,255,0.06)" : "transparent" }}
       />
 
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
@@ -885,10 +913,10 @@ function Rail({
         <motion.span
           aria-hidden
           key={`${scenario.id}-${c.key}-${phase}`}
-          className="absolute inset-y-0 w-1/3"
+          className="absolute inset-y-0 left-0 w-1/3"
           style={{ background: `linear-gradient(90deg, transparent, ${glow ?? C.accent}55 70%, ${glow ?? C.accent})` }}
-          initial={{ left: "-33%" }}
-          animate={{ left: "100%" }}
+          initial={{ x: "-100%" }}
+          animate={{ x: "300%" }}
           transition={{ duration: 1.05, ease: "easeInOut" }}
         />
       )}

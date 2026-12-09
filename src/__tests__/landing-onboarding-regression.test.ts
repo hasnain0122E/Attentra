@@ -28,18 +28,20 @@ const LAYOUT = ["src/components/layout/Navbar.tsx", "src/components/layout/Foote
 const LANDING = [...SECTIONS, ...LAYOUT];
 
 describe("landing page composition", () => {
-  it("renders the nine-section narrative in order", () => {
+  it("renders the landing narrative in order", () => {
     const page = read(PAGE);
+    // Sections under the first screen are mounted through lazy wrappers (BelowFold.tsx).
     const order = [
       "<Hero />",
-      "<MeasuredResults />",
-      "<ModelFragmentation />",
-      "<HowItWorks />",
-      "<ProductDemo />",
-      "<WhyAttentra />",
-      "<DeveloperIntegration />",
-      "<Pricing />",
-      "<FinalCTA />",
+      "<LazyRoutingEngine />",
+      "<LazyMeasuredResults />",
+      "<LazyModelFragmentation />",
+      "<LazyHowItWorks />",
+      "<LazyProductDemo />",
+      "<LazyWhyAttentra />",
+      "<LazyDeveloperIntegration />",
+      "<LazyPricing />",
+      "<LazyFinalCTA />",
     ].map((tag) => page.indexOf(tag));
 
     expect(order.every((i) => i > -1)).toBe(true);
