@@ -3,7 +3,7 @@ import {
   CurrencyDollar,
   Database,
   Lightning,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import type { RoutingDisplayData } from "@/types/dashboard";
 

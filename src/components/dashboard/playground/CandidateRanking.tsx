@@ -1,7 +1,7 @@
 import {
   Check,
   Trophy,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import type { RoutingCandidateDisplayData } from "@/types/dashboard";
 

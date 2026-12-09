@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Info, Lightbulb, Warning } from "@phosphor-icons/react/dist/ssr";
+import { Info, Lightbulb, Warning } from "@/components/icons";
 
 /**
  * Server-rendered typography for documentation pages, scoped to the

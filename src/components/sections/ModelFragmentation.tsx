@@ -1,15 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import {
-  ArrowRight,
-  Brain,
-  CheckCircle,
-  CloudSlash,
-  Lightning,
-  Stack,
-  WarningCircle,
-} from "@phosphor-icons/react";
+import { ArrowRight, Brain, Check, CloudSlash, Lightning, X } from "@/components/icons";
 
 /** Three everyday requests that a single hard-coded model handles badly. */
 const examples = [
@@ -19,7 +11,6 @@ const examples = [
     needs: "A fast, inexpensive model",
     hardCoded: "One premium model: you overpay on every call",
     withAttentra: "Routed to a low-cost model that can do the job",
-    accent: "bg-[var(--color-accent)]",
     icon: Lightning,
   },
   {
@@ -28,7 +19,6 @@ const examples = [
     needs: "Strong multi-step reasoning",
     hardCoded: "One budget model: risk of a weak answer",
     withAttentra: "Routed to a stronger reasoning model",
-    accent: "bg-[var(--color-foreground)]",
     icon: Brain,
   },
   {
@@ -37,7 +27,6 @@ const examples = [
     needs: "Another provider, ready to answer",
     hardCoded: "One provider: requests fail until it recovers",
     withAttentra: "Retried on an eligible model from another provider",
-    accent: "bg-[var(--color-foreground-secondary)]",
     icon: CloudSlash,
   },
 ];
@@ -46,7 +35,7 @@ export default function ModelFragmentation() {
   return (
     <section
       id="product"
-      className="attentra-atmosphere attendra-atmosphere-medium relative overflow-hidden bg-[var(--color-background)] py-28 sm:py-36 lg:py-44"
+      className="attentra-atmosphere attendra-atmosphere-medium relative overflow-hidden bg-[var(--color-background)] py-24 sm:py-28 lg:py-32"
     >
       {/* =====================================================
           BACKGROUND
@@ -76,13 +65,9 @@ export default function ModelFragmentation() {
             transition={{ duration: 0.7 }}
           >
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-                <Stack size={16} />
-              </span>
-
-              <span className="attentra-label text-[var(--color-accent)]">
-                The problem
-              </span>
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--color-foreground-secondary)]">
+              <span className="text-[var(--color-accent-deep)]">03</span> / The problem
+            </p>
             </div>
 
             <h2 className="mt-6 max-w-xl text-4xl font-semibold leading-[1.02] tracking-[-0.045em] text-[var(--color-foreground)] sm:text-5xl lg:text-6xl">
@@ -113,134 +98,66 @@ export default function ModelFragmentation() {
           </motion.div>
         </div>
 
-        {/* =====================================================
-            MODEL COMPARISON
-            ===================================================== */}
+        {/* Same three requests, two setups */}
+        <div className="mt-20" role="table" aria-label="One hard-coded model compared with Attentra">
+          <div
+            role="row"
+            className="hidden grid-cols-[1.1fr_1fr_1.15fr_1.15fr] gap-8 border-b border-[var(--color-foreground)] pb-3 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--color-foreground-secondary)] md:grid"
+          >
+            <span role="columnheader">Request</span>
+            <span role="columnheader">What it needs</span>
+            <span role="columnheader">One hard-coded model</span>
+            <span role="columnheader" className="text-[var(--color-accent-hover)]">With Attentra</span>
+          </div>
 
-        <div className="mt-20 grid gap-4 md:grid-cols-3">
-          {examples.map((example, index) => {
+          {examples.map((example) => {
             const ExampleIcon = example.icon;
-
             return (
-              <motion.div
+              <div
                 key={example.request}
-                initial={{
-                  opacity: 0,
-                  y: 30,
-                }}
-                whileInView={{
-                  opacity: 1,
-                  y: 0,
-                }}
-                viewport={{
-                  once: true,
-                  amount: 0.2,
-                }}
-                transition={{
-                  duration: 0.6,
-                  delay: index * 0.1,
-                }}
-                className="group relative overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-md)]"
+                role="row"
+                className="group grid gap-4 border-b border-[var(--color-border)] py-8 transition-colors hover:bg-white/60 md:grid-cols-[1.1fr_1fr_1.15fr_1.15fr] md:gap-8"
               >
-                {/* Top accent */}
-
-                <div
-                  className={`absolute left-0 right-0 top-0 h-1 ${example.accent}`}
-                />
-
-                {/* Header */}
-
-                <div className="flex items-start justify-between gap-4">
+                <div role="cell" className="flex items-start gap-4">
+                  <span className="mt-0.5 text-[var(--color-accent)] [--icon-node:var(--color-foreground)]">
+                    <ExampleIcon size={26} />
+                  </span>
                   <div>
-                    <div className="text-base font-semibold text-[var(--color-foreground)]">
-                      {example.request}
-                    </div>
-
-                    <div className="mt-1 text-xs text-[var(--color-foreground-muted)]">
+                    <p className="text-lg font-semibold tracking-[-0.02em] text-[var(--color-foreground)]">{example.request}</p>
+                    <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--color-foreground-secondary)]">
                       {example.context}
-                    </div>
-                  </div>
-
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-accent-soft)] text-[var(--color-accent)] transition-transform duration-300 group-hover:scale-105">
-                    <ExampleIcon
-                      size={25}
-                      weight="duotone"
-                    />
+                    </p>
                   </div>
                 </div>
-
-                {/* Need */}
-
-                <div className="mt-8">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-foreground-muted)]">
-                    What it needs
-                  </div>
-
-                  <div className="mt-2 text-lg font-semibold tracking-[-0.02em] text-[var(--color-foreground)]">
-                    {example.needs}
-                  </div>
-                </div>
-
-                {/* Outcomes */}
-
-                <div className="mt-8 grid gap-3">
-                  <div className="rounded-xl bg-[var(--color-background)] p-3">
-                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-[var(--color-foreground-muted)]">
-                      <WarningCircle size={13} />
-                      Hard-coded
-                    </div>
-
-                    <div className="mt-1.5 text-sm text-[var(--color-foreground-secondary)]">
-                      {example.hardCoded}
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl bg-[var(--color-accent-soft)] p-3">
-                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-[var(--color-accent)]">
-                      <CheckCircle size={13} />
-                      With Attentra
-                    </div>
-
-                    <div className="mt-1.5 text-sm font-medium text-[var(--color-foreground)]">
-                      {example.withAttentra}
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
+                <p role="cell" className="text-[15px] leading-6 text-[var(--color-foreground)]">
+                  <span className="mr-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--color-foreground-secondary)] md:hidden">Needs</span>
+                  {example.needs}
+                </p>
+                <p role="cell" className="flex gap-2.5 text-[15px] leading-6 text-[var(--color-foreground-secondary)]">
+                  <X size={18} className="mt-0.5 shrink-0 text-[var(--color-foreground-secondary)]" />
+                  {example.hardCoded}
+                </p>
+                <p role="cell" className="flex gap-2.5 text-[15px] font-medium leading-6 text-[var(--color-foreground)]">
+                  <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-[var(--color-accent)]" />
+                  {example.withAttentra}
+                </p>
+              </div>
             );
           })}
         </div>
 
-        {/* =====================================================
-            BRIDGE TO HOW IT WORKS
-            ===================================================== */}
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.7 }}
-          className="mt-14 flex flex-col gap-5 rounded-[1.5rem] border border-[var(--color-accent)] bg-[var(--color-accent-soft)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
-        >
-          <p className="max-w-2xl text-lg font-medium leading-7 tracking-[-0.02em] text-[var(--color-foreground)] sm:text-xl">
-            Attentra makes that choice on each request, outside your code
-            {" "}
-            <span className="text-[var(--color-foreground-secondary)]">
-              — and records why it chose.
-            </span>
+        <div className="mt-12 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-2xl text-xl font-medium leading-8 tracking-[-0.02em] text-[var(--color-foreground)] sm:text-2xl">
+            Attentra makes that choice on every request, outside your code, and records why it chose.
           </p>
-
           <a
             href="#how-it-works"
-            className="group inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--color-foreground)] px-5 py-3 text-sm font-medium text-white transition-transform duration-200 hover:-translate-y-0.5"
+            className="group inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--color-foreground)] px-6 text-sm font-medium text-white transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
           >
-            Follow one request
-            <ArrowRight
-              size={16}
-              className="transition-transform duration-200 group-hover:translate-x-1"
-            />
+            See the six steps
+            <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" />
           </a>
-        </motion.div>
+        </div>
       </div>
     </section>
   );

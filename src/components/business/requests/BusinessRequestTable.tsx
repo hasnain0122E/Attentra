@@ -7,7 +7,7 @@ import {
   ArrowsClockwise,
   CheckCircle,
   WarningCircle,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import type { BusinessRequestHistoryItem } from "@/lib/dashboard/business-request-queries";
 

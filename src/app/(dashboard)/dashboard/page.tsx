@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { ArrowRight, Sparkle } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, Sparkle } from "@/components/icons";
 
 import DashboardOverviewClient from "@/components/dashboard/overview/DashboardOverviewClient";
 

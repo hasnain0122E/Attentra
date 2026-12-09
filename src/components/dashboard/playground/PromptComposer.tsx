@@ -4,7 +4,7 @@ import {
   ArrowUp,
   Command,
   Sparkle,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 interface PromptComposerProps {
   value: string;

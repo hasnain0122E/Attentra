@@ -4,7 +4,7 @@ import {
   CheckCircle,
   Gauge,
   Target,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import type { RoutingDisplayData } from "@/types/dashboard";
 

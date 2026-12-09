@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Check, FloppyDisk } from "@phosphor-icons/react";
+import { Check, FloppyDisk } from "@/components/icons";
 
 import { useBusiness } from "@/components/business/BusinessContext";
 

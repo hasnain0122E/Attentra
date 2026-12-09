@@ -3,12 +3,7 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { HEADLINE } from "@/lib/marketing/benchmark";
-import {
-  ArrowRight,
-  CheckCircle,
-  CurrencyDollar,
-  Sparkle,
-} from "@phosphor-icons/react";
+import { ArrowRight, CheckCircle, Sparkle } from "@/components/icons";
 
 const plans = [
   {
@@ -96,13 +91,9 @@ export default function Pricing() {
             }}
             className="flex items-center justify-center gap-2"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-              <CurrencyDollar size={14} />
-            </span>
-
-            <span className="attentra-label text-[var(--color-accent)]">
-              Pricing preview
-            </span>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--color-foreground-secondary)]">
+              <span className="text-[var(--color-accent-deep)]">08</span> / Pricing preview
+            </p>
           </motion.div>
 
           <motion.h2
@@ -125,7 +116,7 @@ export default function Pricing() {
           >
             We plan to earn only
             <br />
-            <span className="text-[var(--color-accent)]">
+            <span className="text-[var(--color-foreground-secondary)]">
             when routing saves you money.
             </span>
           </motion.h2>

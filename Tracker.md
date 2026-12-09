@@ -253,3 +253,14 @@ Report: `docs/PHASE_3C_DEVELOPER_DOCS_AND_REQUEST_TRANSPARENCY.md`
 - [x] Product: login value line and sign-in error message; Playground shows difficulty and predicted quality; attempts-based fallback label in history and overviews; first-request empty states
 - [x] Admin: result panel with per-provider table, timing, technical details, spinner and toasts for every action
 - [ ] Real Playground screenshot on the landing page (slot in ProductScreenshot.tsx, hidden until set)
+
+## Phase 13.1: landing redesign and routing engine rework (2026-12-09)
+
+- [x] Own Attentra icon set (`src/components/icons`) replaces the generic icon package everywhere; `@phosphor-icons/react` removed
+- [x] Real OpenAI, Anthropic and Google marks in `public/brand/providers` (trademark line in the footer)
+- [x] Routing engine rebuilt as a dark full-bleed section right after the hero: 5 example requests, 6 models, good-enough line, fallback and blank-answer paths, 8-step timeline, reduced-motion static view; still labelled illustrative
+- [x] Hero redesigned: headline from the measured benchmark, CSS entrance, WebGL threads only on desktop after load
+- [x] Results as a cost bar chart; problem as a comparison table; pipeline as one rail; router inputs as a ruled list; numbered closing steps
+- [x] React Bits used: WebThreads, DecryptedText, CountUp (no new dependencies)
+- [x] Verified: vitest 1639 passed, tsc clean, production build ok, Lighthouse mobile a11y 97
+

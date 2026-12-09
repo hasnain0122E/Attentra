@@ -1,12 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import {
-  ArrowRight,
-  CheckCircle,
-  Code,
-  Sparkle,
-} from "@phosphor-icons/react";
+import { ArrowRight } from "@/components/icons";
 
 export default function FinalCTA() {
   return (
@@ -65,13 +60,9 @@ export default function FinalCTA() {
             }}
             className="flex items-center justify-center gap-2"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-              <Sparkle size={14} />
-            </span>
-
-            <span className="attentra-label text-[var(--color-accent)]">
-              Next step
-            </span>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--color-foreground-secondary)]">
+              <span className="text-[var(--color-accent-deep)]">09</span> / Next step
+            </p>
           </motion.div>
 
           {/* Headline */}
@@ -194,23 +185,23 @@ export default function FinalCTA() {
             duration: 0.65,
             delay: 0.45,
           }}
-          className="mx-auto mt-16 grid max-w-4xl overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white sm:mt-20 sm:grid-cols-3"
+          className="mx-auto mt-16 grid max-w-5xl border-t border-[var(--color-foreground)] text-left sm:mt-20 sm:grid-cols-3"
         >
           <Principle
-            icon={<CheckCircle size={15} />}
-            title="1 · Create your account"
+            n="01"
+            title="Create your account"
             description="Google sign-in. No credit card, no setup."
           />
 
           <Principle
-            icon={<Sparkle size={15} />}
-            title="2 · Try the Playground"
+            n="02"
+            title="Try the Playground"
             description="See which model was chosen, why, and the calculated cost."
           />
 
           <Principle
-            icon={<Code size={15} />}
-            title="3 · Call the API"
+            n="03"
+            title="Call the API"
             description='Create a key and use the OpenAI SDK with model "auto".'
           />
         </motion.div>
@@ -224,28 +215,12 @@ export default function FinalCTA() {
    PRINCIPLE
    =============================================================== */
 
-function Principle({
-  icon,
-  title,
-  description,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}) {
+function Principle({ n, title, description }: { n: string; title: string; description: string }) {
   return (
-    <div className="min-w-0 border-[var(--color-border)] p-5 sm:p-6 sm:[&+div]:border-l">
-      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-        {icon}
-      </div>
-
-      <div className="mt-4 text-xs font-semibold text-[var(--color-foreground)]">
-        {title}
-      </div>
-
-      <p className="mt-1.5 text-[10px] leading-5 text-[var(--color-foreground-secondary)]">
-        {description}
-      </p>
+    <div className="min-w-0 border-b border-[var(--color-border)] py-7 sm:border-b-0 sm:pr-8 sm:[&+div]:border-l sm:[&+div]:pl-8">
+      <span className="font-reservation text-4xl leading-none tracking-[-0.04em] text-[var(--color-accent)]">{n}</span>
+      <h3 className="mt-5 text-base font-semibold text-[var(--color-foreground)]">{title}</h3>
+      <p className="mt-2 text-sm leading-6 text-[var(--color-foreground-secondary)]">{description}</p>
     </div>
   );
 }

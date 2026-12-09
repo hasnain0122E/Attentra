@@ -9,7 +9,7 @@ import {
 import {
   CaretDown,
   Check,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 interface FilterOption {
   label: string;

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft } from "@phosphor-icons/react";
+import { ArrowLeft } from "@/components/icons";
 import type { ReactNode } from "react";
 
 interface AuthShellProps {

@@ -1,12 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import {
-  ArrowsClockwise,
-  CurrencyDollar,
-  Plug,
-  Stack,
-} from "@phosphor-icons/react";
+import { ArrowsClockwise, CurrencyDollar, Plug } from "@/components/icons";
 
 /**
  * Benefits — outcomes for the application, not the routing steps
@@ -49,7 +44,7 @@ export default function WhyAttentra() {
   return (
     <section
       id="why-attentra"
-      className="attentra-atmosphere attendra-atmosphere-subtle relative overflow-hidden bg-[var(--color-background)] py-28 sm:py-36 lg:py-44"
+      className="attentra-atmosphere attendra-atmosphere-subtle relative overflow-hidden bg-[var(--color-background)] py-24 sm:py-28 lg:py-32"
     >
       {/* =====================================================
           BACKGROUND
@@ -77,13 +72,9 @@ export default function WhyAttentra() {
             transition={{ duration: 0.6 }}
           >
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-                <Stack size={14} />
-              </span>
-
-              <span className="attentra-label text-[var(--color-accent)]">
-                Benefits
-              </span>
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--color-foreground-secondary)]">
+              <span className="text-[var(--color-accent-deep)]">06</span> / Benefits
+            </p>
             </div>
 
             <p className="mt-6 max-w-sm text-sm leading-6 text-[var(--color-foreground-secondary)]">
@@ -104,7 +95,7 @@ export default function WhyAttentra() {
           >
             What changes
             <br />
-            <span className="text-[var(--color-accent)]">
+            <span className="text-[var(--color-foreground-secondary)]">
               for your application.
             </span>
           </motion.h2>

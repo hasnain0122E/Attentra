@@ -11,7 +11,7 @@ import {
   Lightning,
   Sparkle,
   TerminalWindow,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 import { THREE_TIER_EXAMPLE } from "@/lib/marketing/examples";
 
@@ -118,18 +118,9 @@ export default function DeveloperIntegration() {
             }}
             className="min-w-0"
           >
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)]/10 text-[var(--color-accent)]">
-                <TerminalWindow
-                  size={15}
-                  weight="duotone"
-                />
-              </span>
-
-              <span className="attentra-label text-[var(--color-accent)]">
-                For developers
-              </span>
-            </div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-white/60">
+              <span className="text-[#e8915f]">07</span> / For developers
+            </p>
 
             <p className="mt-6 max-w-sm text-sm leading-6 text-white/60">
               Already using the OpenAI SDK? Point it at Attentra and keep

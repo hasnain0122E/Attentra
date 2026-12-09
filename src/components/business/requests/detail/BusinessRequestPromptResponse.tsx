@@ -9,7 +9,7 @@ import {
   Check,
   Copy,
   Key,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 import type { BusinessRequestHistoryItem } from "@/lib/dashboard/business-request-queries";
 

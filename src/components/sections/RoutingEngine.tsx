@@ -1,18 +1,12 @@
 "use client";
 
-import { motion, useInView, useReducedMotion } from "motion/react";
-import {
-  ArrowsClockwise,
-  CheckCircle,
-  CurrencyDollar,
-  Gauge,
-  Pause,
-  Play,
-  Sparkle,
-  WarningCircle,
-} from "@phosphor-icons/react";
+import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ArrowsClockwise, Pause, Play, WarningCircle } from "@/components/icons";
+import { ProviderLogo } from "@/components/icons/ProviderLogo";
+import CountUp from "@/components/reactbits/CountUp/CountUp";
+import DecryptedText from "@/components/reactbits/DecryptedText/DecryptedText";
 import {
   EXAMPLE_BASELINE,
   EXAMPLE_MODELS,
@@ -25,9 +19,12 @@ import {
 } from "@/lib/marketing/examples";
 
 /*
- * "How one request is routed": an illustrative, step-by-step walk through
- * a routing decision. Fixed example values (src/lib/marketing/examples.ts),
- * not live prices or measurements. All text is rendered on the server.
+ * The routing engine: one request, eight steps, drawn as a signal board.
+ * Requests queue on the left, six model rails in the middle (est. cost and
+ * predicted quality, with the good-enough line across them), the answer on
+ * the right. Fixed illustrative values from src/lib/marketing/examples.ts,
+ * not live prices. All text is server-rendered; under reduced motion the
+ * finished decision and a numbered list of the steps are shown instead.
  */
 
 const STEPS = [
@@ -41,12 +38,28 @@ const STEPS = [
   { title: "Learn", text: "The outcome and your feedback improve the next pick." },
 ] as const;
 
-const STEP_MS = [1000, 1300, 1000, 1100, 1000, 1500, 1400, 1600];
-const EXEC_EXTRA_MS = 1300; // outage / blank answer need longer to show the reroute
-const HOLD_MS = 1200;
+const STEP_MS = [1800, 1500, 1100, 1300, 1100, 1500, 1800, 2000];
+const EXEC_EXTRA_MS = 1500;
+
+const ROW_H = 56;
+const ROW_GAP = 8;
+const ROWS = 6;
+const RAIL_H = ROWS * ROW_H + (ROWS - 1) * ROW_GAP;
+const rowY = (i: number) => i * (ROW_H + ROW_GAP) + ROW_H / 2;
+
+/** Model · est. cost · quality meter, shared by the header, the rails and the good-enough overlay. */
+const COLS = "grid-cols-[minmax(0,1.7fr)_3.9rem_minmax(0,0.8fr)] sm:grid-cols-[minmax(0,1fr)_4.75rem_minmax(0,1.15fr)]";
 
 const baselineName = EXAMPLE_MODELS[EXAMPLE_BASELINE].name;
-const qualityToScale = (q: number) => Math.max(0.04, Math.min(1, (q - 0.4) / 0.6));
+const qPos = (q: number) => Math.max(0.03, Math.min(1, (q - 0.4) / 0.6));
+const decimalsFor = (v: number) => (v >= 0.01 ? 3 : v >= 0.001 ? 4 : 5);
+
+/* Board palette, contrast-checked on #0f0d0b. */
+const C = {
+  accent: "#e8915f",
+  green: "#4cc79a",
+  red: "#f07a68",
+};
 
 function caption(s: Scenario, step: number): string {
   const sel = EXAMPLE_MODELS[s.selected].name;
@@ -78,15 +91,38 @@ function caption(s: Scenario, step: number): string {
   }
 }
 
+/** Typewriter for the active request, only while step 1 animates. */
+function useTyped(text: string, active: boolean) {
+  const [n, setN] = useState(text.length);
+  useEffect(() => {
+    if (!active) {
+      setN(text.length);
+      return;
+    }
+    setN(0);
+    const id = window.setInterval(() => {
+      setN((v) => {
+        if (v >= text.length) {
+          window.clearInterval(id);
+          return v;
+        }
+        return v + 2;
+      });
+    }, 18);
+    return () => window.clearInterval(id);
+  }, [text, active]);
+  return text.slice(0, n);
+}
+
 export default function RoutingEngine() {
   const reduced = useReducedMotion() ?? false;
   const rootRef = useRef<HTMLDivElement>(null);
-  const inView = useInView(rootRef, { amount: 0.3 });
+  const inView = useInView(rootRef, { amount: 0.35 });
 
   const [scenarioIndex, setScenarioIndex] = useState(0);
-  // The server renders the finished decision; animation restarts at step 1 on view.
+  // The server renders the finished decision; the animation starts at step 1 on view.
   const [step, setStep] = useState(8);
-  const [phase, setPhase] = useState(1); // step 6: 0 = first attempt, 1 = rerouted/answered
+  const [phase, setPhase] = useState(1); // step 6: 0 = first attempt, 1 = rerouted / answered
   const [playing, setPlaying] = useState(true);
   const [hovered, setHovered] = useState(false);
   const [started, setStarted] = useState(false);
@@ -95,37 +131,35 @@ export default function RoutingEngine() {
   const animate = !reduced;
   const running = animate && started && playing && !hovered && inView;
 
-  // Lazy start: first time the card scrolls into view.
   useEffect(() => {
     if (!animate || started || !inView) return;
     setStarted(true);
     setStep(1);
   }, [animate, started, inView]);
 
-  // Step 6 sub-phase for reroute / retry.
   useEffect(() => {
     if (step !== 6 || !scenario.outcome || !animate) {
       setPhase(1);
       return;
     }
     setPhase(0);
-    const t = window.setTimeout(() => setPhase(1), 1100);
+    const t = window.setTimeout(() => setPhase(1), 1300);
     return () => window.clearTimeout(t);
   }, [step, scenario.outcome, animate, scenarioIndex]);
 
-  // Autoplay through steps, then scenarios.
+  const stepMs = (n: number) => (STEP_MS[n - 1] ?? 1200) + (n === 6 && scenario.outcome ? EXEC_EXTRA_MS : 0);
+
   useEffect(() => {
     if (!running) return;
-    const base = STEP_MS[step - 1] ?? 1000;
-    const ms = step === 6 && scenario.outcome ? base + EXEC_EXTRA_MS : step === 8 ? base + HOLD_MS : base;
     const t = window.setTimeout(() => {
       if (step < 8) setStep(step + 1);
       else {
         setScenarioIndex((i) => (i + 1) % SCENARIOS.length);
         setStep(1);
       }
-    }, ms);
+    }, stepMs(step));
     return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, step, scenario.outcome]);
 
   const chooseScenario = useCallback(
@@ -141,578 +175,731 @@ export default function RoutingEngine() {
     setPlaying(false);
   };
 
+  const live = animate && started;
+  const typed = useTyped(scenario.request, live && step === 1);
   const show = (n: number) => step >= n;
   const savedPct = Math.round((1 - finalCost(scenario) / baselineCost(scenario)) * 100);
-  const answeredBy = scenario.outcome?.answeredBy ?? scenario.selected;
-  const failedNow = Boolean(scenario.outcome) && (step > 6 || (step === 6 && phase === 1));
+  const answeredKey = scenario.outcome?.answeredBy ?? scenario.selected;
+  const answered = EXAMPLE_MODELS[answeredKey];
+  const rerouted = Boolean(scenario.outcome) && (step > 6 || (step === 6 && phase === 1));
+  const selectedIndex = scenario.candidates.findIndex((c) => c.key === scenario.selected);
+  const answeredIndex = scenario.candidates.findIndex((c) => c.key === answeredKey);
+  const barLeft = `${qPos(scenario.bar) * 100}%`;
 
   return (
-    <div
-      ref={rootRef}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setHovered(true)}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHovered(false);
-      }}
-      className="relative overflow-hidden rounded-[2rem] border border-[var(--color-border)] bg-white shadow-[var(--shadow-lg)]"
+    <section
+      id="engine"
+      aria-labelledby="engine-title"
+      className="relative isolate overflow-hidden bg-[#0f0d0b] py-24 text-white sm:py-28"
     >
-      {/* HEADER */}
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-4 sm:px-7">
-        <div className="flex items-center gap-3">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="absolute inline-flex h-full w-full rounded-full bg-[var(--color-success)] opacity-50 motion-safe:animate-ping" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--color-success)]" />
-          </span>
-          <h2 className="text-xs font-semibold tracking-[0.08em] text-[var(--color-foreground-secondary)]">
-            HOW ONE REQUEST IS ROUTED
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="hidden text-xs text-[var(--color-foreground-secondary)] sm:inline">ILLUSTRATIVE EXAMPLE</span>
-          {animate && (
-            <button
-              type="button"
-              onClick={() => setPlaying((p) => !p)}
-              aria-label={playing ? "Pause the routing animation" : "Play the routing animation"}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border)] text-[var(--color-foreground-secondary)] transition-colors hover:text-[var(--color-foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
-            >
-              {playing ? <Pause size={14} weight="fill" /> : <Play size={14} weight="fill" />}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* SCENARIO TABS */}
-      <div
-        role="group"
-        aria-label="Example requests"
-        className="flex flex-wrap justify-center gap-2 border-b border-[var(--color-border)] px-5 py-3 sm:px-7"
-      >
-        {SCENARIOS.map((s, i) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-pressed={i === scenarioIndex}
-            onClick={() => chooseScenario(i)}
-            className={[
-              "rounded-full px-3.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]",
-              i === scenarioIndex
-                ? "bg-[var(--color-foreground)] text-white"
-                : "bg-[var(--color-background)] text-[var(--color-foreground-secondary)] hover:text-[var(--color-foreground)]",
-            ].join(" ")}
-          >
-            {s.tab}
-          </button>
-        ))}
-      </div>
-
-      {/* STEP INDICATOR (real text: every step's description is in the HTML) */}
-      <ol
-        aria-label="Routing steps"
-        className={[
-          "border-b border-[var(--color-border)] px-5 py-3 sm:px-7",
-          reduced ? "grid gap-2 sm:grid-cols-2" : "flex flex-wrap justify-center gap-1.5",
-        ].join(" ")}
-      >
-        {STEPS.map((s, i) => {
-          const n = i + 1;
-          const active = n === step && !reduced;
-          return (
-            <li key={s.title} className={reduced ? "flex gap-2 text-left" : ""}>
-              <button
-                type="button"
-                onClick={() => chooseStep(n)}
-                aria-current={active ? "step" : undefined}
-                className={[
-                  "flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]",
-                  active
-                    ? "bg-[var(--color-accent)] text-white"
-                    : n < step
-                      ? "bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
-                      : "bg-[var(--color-background)] text-[var(--color-foreground-secondary)] hover:text-[var(--color-foreground)]",
-                ].join(" ")}
-              >
-                <span aria-hidden="true">{n}</span>
-                <span>{s.title}</span>
-              </button>
-              <span className={reduced ? "text-[11px] leading-5 text-[var(--color-foreground-secondary)]" : "sr-only"}>
-                {s.text}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-
-      {/* PIPELINE */}
-      <div className="relative px-4 py-7 sm:px-8 sm:py-10">
+      {/* Instrument grid + glow */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.45]"
+          className="absolute inset-0"
           style={{
             backgroundImage:
-              "linear-gradient(to right, rgba(17,19,18,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,19,18,0.035) 1px, transparent 1px)",
-            backgroundSize: "48px 48px",
+              "linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)",
+            backgroundSize: "56px 56px",
+            maskImage: "radial-gradient(ellipse 70% 60% at 50% 55%, black 30%, transparent 80%)",
+            WebkitMaskImage: "radial-gradient(ellipse 70% 60% at 50% 55%, black 30%, transparent 80%)",
           }}
         />
+        <div className="absolute left-1/2 top-[58%] h-[34rem] w-[60rem] max-w-[140vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d97745] opacity-[0.11] blur-[140px]" />
+      </div>
 
-        <div className="relative grid gap-0 lg:grid-cols-[15rem_minmax(0,1fr)_16rem] lg:items-center">
-          {/* 1. REQUEST */}
-          <motion.div
-            key={`req-${scenario.id}`}
-            initial={animate ? { opacity: 0, x: -24 } : false}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: animate ? 0.5 : 0, ease: [0.22, 1, 0.36, 1] }}
-            className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-background)] p-4"
-          >
-            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-foreground-secondary)]">
-              Incoming request
-            </div>
-            <p className="mt-3 text-sm font-medium leading-6 text-[var(--color-foreground)]">“{scenario.request}”</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {[
-                ["Task", scenario.task],
-                ["Difficulty", scenario.difficulty],
-                ["Policy", scenario.policy],
-              ].map(([k, v], i) => (
-                <motion.span
-                  key={`${scenario.id}-${k}`}
-                  initial={animate ? { opacity: 0, y: 6 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: animate ? 0.35 + i * 0.2 : 0, duration: animate ? 0.3 : 0 }}
-                  className="rounded-full bg-white px-2.5 py-1 text-[10px] font-medium text-[var(--color-foreground-secondary)] shadow-[var(--shadow-sm)]"
-                >
-                  {k}: {v}
-                </motion.span>
-              ))}
-            </div>
-          </motion.div>
+      <div className="attentra-container">
+        {/* Heading */}
+        <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:items-end">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-white/60">
+              <span style={{ color: C.accent }}>01</span> / The routing engine
+            </p>
+            <h2
+              id="engine-title"
+              className="mt-5 font-display text-4xl font-semibold leading-[1.02] tracking-[-0.035em] sm:text-5xl lg:text-[3.6rem]"
+            >
+              Watch one request
+              <br />
+              find its model.
+            </h2>
+          </div>
+          <div className="lg:pb-2">
+            <p className="max-w-md text-base leading-7 text-white/65">
+              Pick a request. Attentra scores six models from three providers, drops the ones that can&apos;t take
+              it, draws the good-enough line and sends it to the cheapest model above it. When a provider fails or an
+              answer comes back empty, it reroutes.
+            </p>
+            <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.2em] text-white/50">ILLUSTRATIVE EXAMPLE</p>
+          </div>
+        </div>
 
-          {/* Mobile connector */}
-          <VerticalConnector active={show(2)} animate={animate} />
-
-          {/* 2–5. DECISION LAYER */}
-          <div className="flex items-stretch">
-            <FanOut count={scenario.candidates.length} visible={show(2)} animate={animate} id={scenario.id} />
-
-            <div className="min-w-0 flex-1 rounded-[1.5rem] border border-[var(--color-accent)] bg-[var(--color-accent-soft)] p-3 sm:p-4">
-              <div className="mb-3 flex items-center justify-between gap-2 px-1">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-accent)]">
-                  Decision layer
+        {/* Board */}
+        <div
+          ref={rootRef}
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
+          onFocusCapture={() => setHovered(true)}
+          onBlurCapture={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHovered(false);
+          }}
+          className="relative mt-14 rounded-[1.75rem] border border-white/10 bg-white/[0.025] p-3 shadow-[0_40px_120px_rgba(0,0,0,0.45)] sm:p-6"
+        >
+          <div className="grid gap-5 lg:grid-cols-[17.5rem_minmax(0,1fr)_15.5rem] lg:gap-0">
+            {/* ---------- Requests ---------- */}
+            <div className="min-w-0 rounded-2xl border border-white/10 bg-[#15120f] p-4 lg:self-center">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/55">Incoming requests</span>
+                <span className="flex items-center gap-1.5 font-mono text-[10px] text-white/55">
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: C.green }} />
+                  demo
                 </span>
-                <span className="text-[10px] text-[var(--color-foreground-secondary)]">Est. cost · predicted quality</span>
+              </div>
+              <div
+                role="group"
+                aria-label="Example requests"
+                className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+              >
+                {SCENARIOS.map((s, i) => {
+                  const active = i === scenarioIndex;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => chooseScenario(i)}
+                      className={[
+                        "group flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-lg px-3 text-left text-[12.5px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#e8915f] lg:min-h-[38px]",
+                        active ? "bg-white/[0.09] text-white" : "text-white/60 hover:bg-white/[0.04] hover:text-white/90",
+                      ].join(" ")}
+                    >
+                      <span className="font-mono text-[10px]" style={{ color: active ? C.accent : undefined }}>
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                      <span className="whitespace-nowrap">{s.tab}</span>
+                      {active && live && (
+                        <span className="ml-auto hidden h-1.5 w-1.5 rounded-full motion-safe:animate-pulse lg:block" style={{ background: C.accent }} />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
-              <div className="relative">
-                <ul className="space-y-2">
+              <div className="mt-4 border-t border-white/10 pt-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/50">POST /v1/chat/completions</p>
+                <p className="mt-2 min-h-[4.5rem] font-mono text-[12.5px] leading-5 text-white/90">
+                  <span className="sr-only">{scenario.request}</span>
+                  <span aria-hidden>
+                    “{typed}
+                    {typed.length < scenario.request.length ? (
+                      <span className="ml-px inline-block h-3.5 w-[7px] translate-y-0.5" style={{ background: C.accent }} />
+                    ) : (
+                      "”"
+                    )}
+                  </span>
+                </p>
+                <dl className="mt-3 grid grid-cols-2 gap-2">
+                  <Readout label="Task" value={scenario.task} visible={show(1)} wide />
+                  <Readout label="Difficulty" value={scenario.difficulty} visible={show(1)} meter={scenario.difficulty} />
+                  <Readout label="Policy" value={scenario.policy} visible={show(1)} />
+                </dl>
+              </div>
+            </div>
+
+            {/* ---------- Rails ---------- */}
+            <div className="min-w-0 lg:self-center lg:pb-4">
+                <div className={`mb-2 grid ${COLS} gap-3 px-3 lg:mx-16 font-mono text-[9.5px] uppercase tracking-[0.16em] text-white/50`}>
+                  <span>Model</span>
+                  <span className="text-right">Est. cost</span>
+                  <span>
+                    <span className="sm:hidden">Quality</span>
+                    <span className="hidden sm:inline">Predicted quality</span>
+                  </span>
+                </div>
+
+              <div className="flex items-stretch">
+              <Gutter
+                side="in"
+                step={step}
+                selectedIndex={selectedIndex}
+                fallbackIndex={rerouted && scenario.outcome?.kind === "fallback" ? answeredIndex : -1}
+                animate={animate}
+                scenarioId={scenario.id}
+              />
+
+              <div className="min-w-0 flex-1">
+                <div className="relative" style={{ height: RAIL_H }}>
+                  {/* Good-enough line across the quality column */}
+                  <div className={`pointer-events-none absolute inset-0 z-20 grid ${COLS} gap-3 px-3`}>
+                    <span />
+                    <span />
+                    <span className="relative mr-7">
+                      <motion.span
+                        className="absolute -bottom-1 -top-1 w-px origin-top"
+                        style={{
+                          left: barLeft,
+                          background: `linear-gradient(to bottom, transparent, ${C.accent} 6%, ${C.accent} 94%, transparent)`,
+                          boxShadow: `0 0 14px ${C.accent}`,
+                        }}
+                        initial={false}
+                        animate={{ opacity: show(4) ? 1 : 0, scaleY: show(4) ? 1 : 0 }}
+                        transition={{ duration: animate ? 0.7 : 0, ease: [0.22, 1, 0.36, 1] }}
+                      />
+                      <motion.span
+                        className="absolute -bottom-8 -translate-x-1/2 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[9.5px]"
+                        style={{ left: barLeft, borderColor: `${C.accent}77`, color: C.accent, background: "#15120f" }}
+                        initial={false}
+                        animate={{ opacity: show(4) ? 1 : 0 }}
+                        transition={{ duration: animate ? 0.4 : 0 }}
+                      >
+                        good enough {Math.round(scenario.bar * 100)}%
+                      </motion.span>
+                    </span>
+                  </div>
+
                   {scenario.candidates.map((c, i) => (
-                    <CandidateRow
+                    <Rail
                       key={`${scenario.id}-${c.key}`}
-                      c={c}
                       index={i}
+                      c={c}
                       scenario={scenario}
                       step={step}
+                      phase={phase}
                       animate={animate}
-                      failedNow={failedNow}
-                      answeredBy={answeredBy}
+                      rerouted={rerouted}
                     />
                   ))}
-                </ul>
-
-                {/* 4. Good-enough line across every quality bar */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 grid grid-cols-[minmax(0,1.6fr)_3.5rem_minmax(0,0.7fr)] sm:grid-cols-[minmax(0,1fr)_3.75rem_minmax(0,1.1fr)] gap-x-2 sm:gap-x-3"
-                >
-                  <div />
-                  <div />
-                  <div className="relative">
-                    <motion.div
-                      initial={false}
-                      animate={{ opacity: show(4) ? 1 : 0, scaleY: show(4) ? 1 : 0 }}
-                      transition={{ duration: animate ? 0.5 : 0 }}
-                      style={{ left: `${qualityToScale(scenario.bar) * 100}%`, transformOrigin: "top" }}
-                      className="absolute -bottom-1 -top-1 w-px border-l border-dashed border-[var(--color-foreground)]"
-                    />
-                  </div>
                 </div>
               </div>
-
-              <div className="mt-3 flex min-h-[2.5rem] items-center gap-2 px-1 text-[11px] text-[var(--color-foreground-secondary)]">
-                <motion.span
-                  initial={false}
-                  animate={{ opacity: show(4) ? 1 : 0 }}
-                  transition={{ duration: animate ? 0.3 : 0 }}
-                  className="shrink-0 rounded-full border border-dashed border-[var(--color-foreground)] px-2 py-0.5 text-[10px]"
-                >
-                  good enough: {Math.round(scenario.bar * 100)}%
-                </motion.span>
-                <motion.span
-                  initial={false}
-                  animate={{ opacity: show(5) ? 1 : 0, y: show(5) ? 0 : 4 }}
-                  transition={{ duration: animate ? 0.3 : 0 }}
-                >
-                  {scenario.reason}
-                </motion.span>
+              <Gutter
+                side="out"
+                step={step}
+                selectedIndex={answeredIndex}
+                fallbackIndex={-1}
+                animate={animate}
+                scenarioId={scenario.id}
+                reachedAt={6}
+                phaseReady={!scenario.outcome || phase === 1}
+              />
               </div>
+            </div>
+
+            {/* ---------- Response ---------- */}
+            <div className="relative min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-[#15120f] p-4 lg:self-center">
+              <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.2em]">
+                <span className="text-white/55">Response</span>
+                <StatusChip step={step} failing={Boolean(scenario.outcome) && step === 6 && phase === 0} />
+              </div>
+
+              <div className="mt-4 min-h-[2.75rem]">
+                {show(7) ? (
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06]">
+                      <ProviderLogo provider={answered.provider} size={18} tone="dark" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-mono text-[15px] font-medium">
+                        {live ? (
+                          <DecryptedText
+                            key={`${scenario.id}-name`}
+                            text={answered.name}
+                            animateOn="view"
+                            sequential
+                            speed={28}
+                            revealDirection="start"
+                            encryptedClassName="text-white/35"
+                          />
+                        ) : (
+                          answered.name
+                        )}
+                      </p>
+                      <p className="text-[11px] text-white/55">{answered.provider}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="font-mono text-[12px] leading-5 text-white/45">
+                    {step === 6 ? "Waiting for the provider…" : "No answer yet"}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Metric label="Actual cost">
+                  {show(7) ? (
+                    live ? (
+                      <CountUp
+                        key={`${scenario.id}-cost`}
+                        to={finalCost(scenario)}
+                        decimals={decimalsFor(finalCost(scenario))}
+                        prefix="$"
+                        duration={0.9}
+                        trigger="load"
+                      />
+                    ) : (
+                      usd(finalCost(scenario))
+                    )
+                  ) : (
+                    "—"
+                  )}
+                </Metric>
+                <Metric label="Saved" tone="green">
+                  {show(7) ? (
+                    live ? (
+                      <CountUp key={`${scenario.id}-saved`} to={savedPct} suffix="%" duration={1.1} trigger="load" />
+                    ) : (
+                      `${savedPct}%`
+                    )
+                  ) : (
+                    "—"
+                  )}
+                </Metric>
+              </div>
+              <p className="mt-2 text-[11px] leading-4 text-white/50">
+                vs always using {baselineName} ({usd(baselineCost(scenario))})
+              </p>
+
+              <AnimatePresence initial={false}>
+                {show(7) && scenario.outcome && (
+                  <motion.p
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="mt-3 flex gap-1.5 rounded-lg bg-white/[0.04] p-2 text-[11px] leading-4 text-white/75"
+                  >
+                    {scenario.outcome.kind === "fallback" ? (
+                      <WarningCircle size={14} className="mt-px shrink-0" style={{ color: C.red }} />
+                    ) : (
+                      <ArrowsClockwise size={14} className="mt-px shrink-0" style={{ color: C.accent }} />
+                    )}
+                    {scenario.outcome.note}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+
+              <motion.div
+                initial={false}
+                animate={{ opacity: show(8) ? 1 : 0.3 }}
+                className="mt-4 flex items-center gap-2 border-t border-white/10 pt-3 text-[11px] text-white/75"
+              >
+                <ArrowsClockwise
+                  size={14}
+                  style={{ color: C.accent }}
+                  className={show(8) && live ? "motion-safe:animate-[spin_3s_linear_infinite]" : ""}
+                />
+                Outcome and feedback improve the next pick
+              </motion.div>
             </div>
           </div>
 
-          {/* Mobile connector with packet */}
-          <VerticalConnector active={show(6)} animate={animate} packet={step === 6} bounce={Boolean(scenario.outcome)} id={`${scenario.id}-${step}`} />
+          {/* Learn loop: feedback travels back from the answer to the router */}
+          <svg aria-hidden viewBox="0 0 1000 40" preserveAspectRatio="none" className="mt-3 hidden h-8 w-full lg:block">
+            <path
+              d="M920 2 C 920 34, 880 36, 800 36 L 200 36 C 120 36, 80 34, 80 2"
+              fill="none"
+              stroke="rgba(255,255,255,0.14)"
+              strokeDasharray="4 6"
+              vectorEffect="non-scaling-stroke"
+            />
+            {show(8) && live && (
+              <motion.path
+                key={`${scenario.id}-learn`}
+                d="M920 2 C 920 34, 880 36, 800 36 L 200 36 C 120 36, 80 34, 80 2"
+                fill="none"
+                stroke={C.accent}
+                strokeWidth={2}
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+                pathLength={1}
+                strokeDasharray="0.14 1"
+                initial={{ strokeDashoffset: 0.14 }}
+                animate={{ strokeDashoffset: -1 }}
+                transition={{ duration: 1.6, ease: "easeInOut" }}
+                style={{ filter: `drop-shadow(0 0 6px ${C.accent})` }}
+              />
+            )}
+          </svg>
 
-          {/* 6–7. EXECUTE + RESULT */}
-          <div className="flex items-center">
-            <HorizontalConnector active={show(6)} animate={animate} packet={step === 6} bounce={Boolean(scenario.outcome)} id={`${scenario.id}-${step}`} />
-
-            <motion.div
-              initial={false}
-              animate={{ opacity: show(7) ? 1 : 0.45 }}
-              transition={{ duration: animate ? 0.4 : 0 }}
-              className="min-w-0 flex-1 rounded-2xl border border-[var(--color-success)]/30 bg-[var(--color-success-soft)] p-4"
+          {/* Timeline */}
+          <div className="mt-4 flex items-start gap-3 border-t border-white/10 pt-4 lg:mt-1">
+            {animate && (
+              <button
+                type="button"
+                onClick={() => setPlaying((p) => !p)}
+                aria-label={playing ? "Pause the routing animation" : "Play the routing animation"}
+                className="-mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/80 transition hover:border-white/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8915f] active:scale-95"
+              >
+                {playing ? <Pause size={14} weight="fill" /> : <Play size={14} weight="fill" />}
+              </button>
+            )}
+            <ol
+              aria-label="Routing steps"
+              className={reduced ? "grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" : "grid flex-1 grid-cols-8 gap-1.5"}
             >
-              <div className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--color-success)]">
-                {show(7) ? "Answered" : show(6) ? "Waiting for the answer…" : "Response"}
-              </div>
-              <div className="mt-1 text-sm font-semibold text-[var(--color-foreground)]">
-                {show(7) ? EXAMPLE_MODELS[answeredBy].name : "—"}
-              </div>
-              <div className="text-[11px] text-[var(--color-foreground-secondary)]">{show(7) ? EXAMPLE_MODELS[answeredBy].provider : " "}</div>
-
-              {scenario.outcome && (
-                <motion.p
-                  initial={false}
-                  animate={{ opacity: failedNow ? 1 : 0 }}
-                  transition={{ duration: animate ? 0.3 : 0 }}
-                  className="mt-2 flex items-start gap-1.5 text-[11px] leading-4 text-[var(--color-foreground-secondary)]"
-                >
-                  {scenario.outcome.kind === "fallback" ? (
-                    <WarningCircle size={13} className="mt-px shrink-0 text-[var(--color-error,#dc2626)]" />
-                  ) : (
-                    <ArrowsClockwise size={13} className="mt-px shrink-0 text-[var(--color-accent)]" />
-                  )}
-                  {scenario.outcome.note}
-                </motion.p>
-              )}
-
-              <dl className="mt-3 grid grid-cols-2 gap-2">
-                <div className="rounded-xl bg-white/80 p-2.5">
-                  <dt className="text-[9px] uppercase tracking-[0.1em] text-[var(--color-foreground-secondary)]">Actual cost</dt>
-                  <dd className="mt-1 text-sm font-semibold text-[var(--color-foreground)]">{show(7) ? usd(finalCost(scenario)) : "—"}</dd>
-                </div>
-                <div className="rounded-xl bg-white/80 p-2.5">
-                  <dt className="text-[9px] uppercase tracking-[0.1em] text-[var(--color-foreground-secondary)]">Saved</dt>
-                  <dd className="mt-1 text-sm font-semibold text-[var(--color-success)]">
-                    {show(7) ? (
+              {STEPS.map((s, i) => {
+                const n = i + 1;
+                const done = step > n;
+                const current = step === n && !reduced;
+                return (
+                  <li key={s.title} className={reduced ? "flex gap-2 text-left" : ""}>
+                    {reduced ? (
                       <>
-                        <CountUp key={scenario.id} value={savedPct} run={animate} />%
+                        <span className="font-mono text-[11px]" style={{ color: C.accent }}>
+                          {String(n).padStart(2, "0")}
+                        </span>
+                        <span className="text-[12px] leading-5 text-white/75">
+                          <strong className="font-medium text-white">{s.title}.</strong> {s.text}
+                        </span>
                       </>
                     ) : (
-                      "—"
+                      <button
+                        type="button"
+                        onClick={() => chooseStep(n)}
+                        aria-current={current ? "step" : undefined}
+                        className="group block min-h-[44px] w-full pt-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8915f]"
+                      >
+                        <span className="relative block h-[3px] overflow-hidden rounded-full bg-white/10">
+                          <span
+                            key={current && running ? `${scenario.id}-${n}-run` : `${n}-${done || current}`}
+                            className="absolute inset-y-0 left-0 rounded-full"
+                            style={{
+                              background: C.accent,
+                              width: done || (current && !running) ? "100%" : current ? undefined : "0%",
+                              animation: current && running ? `attentra-fill ${stepMs(n)}ms linear forwards` : undefined,
+                            }}
+                          />
+                        </span>
+                        <span
+                          className={[
+                            "mt-2 hidden font-mono text-[10px] sm:block",
+                            current ? "text-white" : done ? "text-white/70" : "text-white/50 group-hover:text-white/80",
+                          ].join(" ")}
+                        >
+                          {String(n).padStart(2, "0")} {s.title}
+                        </span>
+                        <span className="sr-only">
+                          {s.title}: {s.text}
+                        </span>
+                      </button>
                     )}
-                  </dd>
-                </div>
-              </dl>
-              <p className="mt-2 text-[10px] text-[var(--color-foreground-secondary)]">Saved vs always using {baselineName}</p>
-            </motion.div>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
+
+          <p aria-live="polite" className="mt-3 min-h-[2.5rem] text-[13px] leading-5 text-white/75">
+            {caption(scenario, reduced ? 8 : step)}
+          </p>
         </div>
 
-        {/* 8. LEARN LOOP */}
-        <div className="relative mt-4 lg:mt-2">
-          <svg aria-hidden="true" viewBox="0 0 1000 40" preserveAspectRatio="none" className="hidden h-10 w-full lg:block">
-            <motion.path
-              d="M 880 2 V 30 H 500 V 2"
-              fill="none"
-              stroke="var(--color-accent)"
-              strokeWidth={1.5}
-              strokeDasharray="5 5"
-              vectorEffect="non-scaling-stroke"
-              initial={false}
-              animate={{ pathLength: show(8) ? 1 : 0, opacity: show(8) ? 1 : 0 }}
-              transition={{ duration: animate ? 0.9 : 0, ease: "easeInOut" }}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-[12px] text-white/60">
+          <p>Production ranks live-priced OpenAI, Anthropic &amp; Google models.</p>
+          <span className="flex items-center gap-4">
+            <ProviderLogo provider="openai" size={16} tone="dark" label />
+            <ProviderLogo provider="anthropic" size={12} tone="dark" label />
+            <ProviderLogo provider="google" size={16} tone="dark" label />
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function Readout({
+  label,
+  value,
+  visible,
+  meter,
+  wide,
+}: {
+  label: string;
+  value: string;
+  visible: boolean;
+  meter?: string;
+  wide?: boolean;
+}) {
+  const level = meter === "Hard" ? 3 : meter === "Medium" ? 2 : 1;
+  return (
+    <motion.div
+      initial={false}
+      animate={{ opacity: visible ? 1 : 0.2 }}
+      className={["min-w-0 rounded-lg bg-white/[0.045] px-2 py-1.5", wide ? "col-span-2" : ""].join(" ")}
+    >
+      <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/55">{label}</dt>
+      <dd className="mt-0.5 truncate text-[11.5px] font-medium text-white/90">{value}</dd>
+      {meter && (
+        <span aria-hidden className="mt-1 flex gap-0.5">
+          {[1, 2, 3].map((n) => (
+            <span
+              key={n}
+              className="h-[3px] flex-1 rounded-full"
+              style={{ background: n <= level ? C.accent : "rgba(255,255,255,0.12)" }}
             />
-          </svg>
-          <motion.p
-            initial={false}
-            animate={{ opacity: show(8) ? 1 : 0.35 }}
-            transition={{ duration: animate ? 0.4 : 0 }}
-            className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-[var(--color-accent)] lg:absolute lg:inset-x-0 lg:bottom-[-0.35rem]"
-          >
-            <ArrowsClockwise size={13} />
-            <span className="rounded-full bg-white px-2">Outcome and feedback improve the next pick</span>
-          </motion.p>
-        </div>
+          ))}
+        </span>
+      )}
+    </motion.div>
+  );
+}
 
-        {/* Live caption for the current step */}
-        <p aria-live="polite" className="relative mt-6 text-center text-xs leading-5 text-[var(--color-foreground-secondary)]">
-          {caption(scenario, reduced ? 8 : step)}
-        </p>
-      </div>
-
-      {/* FOOTER */}
-      <div className="flex flex-col gap-3 border-t border-[var(--color-border)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--color-foreground-secondary)]">
-            Illustrative example
-          </span>
-          <span className="text-xs font-semibold text-[var(--color-foreground)]">
-            Production ranks live-priced OpenAI, Anthropic &amp; Google models
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-4 text-[10px] text-[var(--color-foreground-secondary)]">
-          <span className="flex items-center gap-1.5">
-            <Sparkle size={12} />
-            Task &amp; difficulty
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Gauge size={12} />
-            Predicted quality
-          </span>
-          <span className="flex items-center gap-1.5">
-            <CurrencyDollar size={12} />
-            Estimated cost
-          </span>
-        </div>
-      </div>
+function Metric({ label, tone, children }: { label: string; tone?: "green"; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-lg bg-white/[0.045] px-2.5 py-2">
+      <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/55">{label}</p>
+      <p className="mt-1 truncate font-mono text-[17px] font-medium tabular-nums" style={{ color: tone === "green" ? C.green : "#fff" }}>
+        {children}
+      </p>
     </div>
   );
 }
 
-function CandidateRow({
-  c,
-  index,
-  scenario,
-  step,
-  animate,
-  failedNow,
-  answeredBy,
-}: {
-  c: Candidate;
-  index: number;
-  scenario: Scenario;
-  step: number;
-  animate: boolean;
-  failedNow: boolean;
-  answeredBy: string;
-}) {
-  const model = EXAMPLE_MODELS[c.key];
-  const visible = step >= 2;
-  const blocked = Boolean(c.blocked) && step >= 3;
-  const below = !c.blocked && c.quality < scenario.bar && step >= 4;
-  const selected = c.key === scenario.selected && step >= 5;
-  const failed = selected && failedNow && scenario.outcome?.kind === "fallback";
-  const fallbackWinner = failedNow && scenario.outcome?.kind === "fallback" && c.key === answeredBy;
-  const retried = selected && failedNow && scenario.outcome?.kind === "retry";
-  const dim = blocked || below;
-
-  const status = blocked
-    ? c.blocked
-    : below
-      ? "below the bar"
-      : failed
-        ? "provider error"
-        : fallbackWinner
-          ? "fallback"
-          : retried
-            ? "retried with more room"
-            : selected
-              ? "selected"
-              : null;
-
+function StatusChip({ step, failing }: { step: number; failing: boolean }) {
+  const [text, color] = failing
+    ? ["Provider error", C.red]
+    : step >= 7
+      ? ["Answered", C.green]
+      : step === 6
+        ? ["Sending", C.accent]
+        : ["Idle", "rgba(255,255,255,0.55)"];
   return (
-    <motion.li
-      initial={false}
-      animate={{ opacity: !visible ? 0 : dim ? 0.38 : 1, x: visible ? 0 : 16 }}
-      transition={{ duration: animate ? 0.35 : 0, delay: animate && step === 2 ? index * 0.12 : 0 }}
-      className={[
-        "relative grid h-12 grid-cols-[minmax(0,1.6fr)_3.5rem_minmax(0,0.7fr)] sm:grid-cols-[minmax(0,1fr)_3.75rem_minmax(0,1.1fr)] items-center gap-x-2 rounded-xl border px-2.5 transition-colors duration-300 sm:gap-x-3",
-        failed
-          ? "border-[var(--color-error,#dc2626)] bg-white"
-          : selected || fallbackWinner
-            ? "border-[var(--color-accent)] bg-white shadow-[var(--shadow-sm)]"
-            : "border-transparent bg-white/70",
-      ].join(" ")}
-    >
-      <div className="min-w-0">
-        <div className="truncate text-[12px] font-semibold text-[var(--color-foreground)]">{model.name}</div>
-        <div className="truncate text-[10px] text-[var(--color-foreground-secondary)]">
-          {model.provider}
-          {status && (
-            <>
-              {" · "}
-              <span
-                className={
-                  failed
-                    ? "font-semibold text-[var(--color-error,#dc2626)]"
-                    : selected || fallbackWinner || retried
-                      ? "font-semibold text-[var(--color-accent)]"
-                      : ""
-                }
-              >
-                {status}
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="text-right text-[11px] font-semibold tabular-nums text-[var(--color-foreground)]">{usd(c.cost)}</div>
-
-      <div className="relative h-1.5 overflow-hidden rounded-full bg-[var(--color-background)]">
-        <motion.div
-          initial={false}
-          animate={{ scaleX: visible ? qualityToScale(c.quality) : 0 }}
-          transition={{ duration: animate ? 0.7 : 0, delay: animate && step === 2 ? 0.2 + index * 0.12 : 0, ease: [0.22, 1, 0.36, 1] }}
-          style={{ transformOrigin: "left" }}
-          className={[
-            "h-full w-full rounded-full",
-            selected || fallbackWinner ? "bg-[var(--color-accent)]" : "bg-[var(--color-border-strong)]",
-          ].join(" ")}
-        />
-      </div>
-      <span className="sr-only">Predicted quality {Math.round(c.quality * 100)}%</span>
-
-      {(selected || fallbackWinner) && !failed && (
-        <motion.span
-          initial={animate ? { opacity: 0, scale: 0.8 } : false}
-          animate={{ opacity: 1, scale: 1 }}
-          className="absolute -top-2 right-2 flex items-center gap-1 rounded-full bg-[var(--color-accent)] px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.1em] text-white"
-        >
-          <CheckCircle size={9} />
-          {fallbackWinner ? "Fallback" : "Selected"}
-        </motion.span>
-      )}
-
-      {failed && (
-        <motion.span
-          aria-hidden="true"
-          initial={animate ? { opacity: 0.6 } : false}
-          animate={{ opacity: 0 }}
-          transition={{ duration: 0.8 }}
-          className="pointer-events-none absolute inset-0 rounded-xl bg-[var(--color-error,#dc2626)]"
-        />
-      )}
-    </motion.li>
+    <span className="flex items-center gap-1.5" style={{ color }}>
+      <span
+        className={["h-1.5 w-1.5 rounded-full", step === 6 ? "motion-safe:animate-pulse" : ""].join(" ")}
+        style={{ background: color }}
+      />
+      {text}
+    </span>
   );
 }
 
-const ROW_H = 48;
-const ROW_GAP = 8;
-
-function FanOut({ count, visible, animate, id }: { count: number; visible: boolean; animate: boolean; id: string }) {
-  const listH = count * ROW_H + (count - 1) * ROW_GAP;
-  // Rows sit below the decision-layer header (~2.25rem) inside 1rem padding.
-  const top = 52;
-  const h = listH + top + 56;
-  const mid = h / 2;
+/** Fan-out into the rails (side "in") and merge out of them (side "out"). Desktop only. */
+function Gutter({
+  side,
+  step,
+  selectedIndex,
+  fallbackIndex,
+  animate,
+  scenarioId,
+  reachedAt = 5,
+  phaseReady = true,
+}: {
+  side: "in" | "out";
+  step: number;
+  selectedIndex: number;
+  fallbackIndex: number;
+  animate: boolean;
+  scenarioId: string;
+  reachedAt?: number;
+  phaseReady?: boolean;
+}) {
+  const W = 64;
+  const mid = RAIL_H / 2;
+  const path = (i: number) =>
+    side === "in"
+      ? `M0 ${mid} C ${W * 0.55} ${mid}, ${W * 0.45} ${rowY(i)}, ${W} ${rowY(i)}`
+      : `M0 ${rowY(i)} C ${W * 0.55} ${rowY(i)}, ${W * 0.45} ${mid}, ${W} ${mid}`;
+  const lit = step >= reachedAt && phaseReady;
+  const litColor = (k: number) => (k === 1 || side === "out" ? C.green : C.accent);
   return (
-    <svg aria-hidden="true" width="40" height={h} viewBox={`0 0 40 ${h}`} className="hidden shrink-0 self-center lg:block">
-      {Array.from({ length: count }, (_, i) => {
-        const y = top + i * (ROW_H + ROW_GAP) + ROW_H / 2;
-        return (
+    <svg
+      aria-hidden
+      width={W}
+      height={RAIL_H}
+      viewBox={`0 0 ${W} ${RAIL_H}`}
+      className="hidden shrink-0 overflow-visible lg:block"
+    >
+      {Array.from({ length: ROWS }, (_, i) => (
+        <path key={i} d={path(i)} fill="none" stroke="rgba(255,255,255,0.13)" strokeWidth={1} />
+      ))}
+      {side === "in" &&
+        step === 2 &&
+        animate &&
+        Array.from({ length: ROWS }, (_, i) => (
           <motion.path
-            key={`${id}-${i}`}
-            d={`M 0 ${mid} C 20 ${mid}, 20 ${y}, 40 ${y}`}
+            key={`${scenarioId}-fan-${i}`}
+            d={path(i)}
             fill="none"
-            stroke="var(--color-border-strong)"
-            strokeWidth={1}
-            initial={false}
-            animate={{ pathLength: visible ? 1 : 0, opacity: visible ? 1 : 0 }}
-            transition={{ duration: animate ? 0.5 : 0, delay: animate ? i * 0.08 : 0 }}
+            stroke={C.accent}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray="0.35 1"
+            initial={{ strokeDashoffset: 0.35 }}
+            animate={{ strokeDashoffset: -1 }}
+            transition={{ duration: 0.85, delay: i * 0.06, ease: "easeOut" }}
+            style={{ filter: `drop-shadow(0 0 4px ${C.accent})` }}
           />
-        );
-      })}
+        ))}
+      {[selectedIndex, fallbackIndex].map((idx, k) =>
+        idx >= 0 && lit ? (
+          <motion.path
+            key={`${scenarioId}-${side}-${idx}-${k}`}
+            d={path(idx)}
+            fill="none"
+            stroke={litColor(k)}
+            strokeWidth={2}
+            strokeLinecap="round"
+            style={{ filter: `drop-shadow(0 0 5px ${litColor(k)})` }}
+            initial={animate ? { pathLength: 0 } : false}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: animate ? 0.5 : 0, ease: "easeOut" }}
+          />
+        ) : null,
+      )}
+      <circle
+        cx={side === "in" ? 0 : W}
+        cy={mid}
+        r={4}
+        fill={side === "in" ? C.accent : step >= 7 ? C.green : "rgba(255,255,255,0.3)"}
+      />
     </svg>
   );
 }
 
-function HorizontalConnector({
-  active,
+function Rail({
+  index,
+  c,
+  scenario,
+  step,
+  phase,
   animate,
-  packet,
-  bounce,
-  id,
+  rerouted,
 }: {
-  active: boolean;
+  index: number;
+  c: Candidate;
+  scenario: Scenario;
+  step: number;
+  phase: number;
   animate: boolean;
-  packet: boolean;
-  bounce: boolean;
-  id: string;
+  rerouted: boolean;
 }) {
-  return (
-    <div aria-hidden="true" className="relative mx-2 hidden h-px w-12 shrink-0 bg-[var(--color-border)] lg:block">
-      {animate && packet && <Packet key={id} axis="x" distance={40} bounce={bounce} />}
-      {!packet && active && <span className="absolute right-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[var(--color-success)]" />}
-    </div>
-  );
-}
+  const m = EXAMPLE_MODELS[c.key];
+  const selected = c.key === scenario.selected;
+  const answeredKey = scenario.outcome?.answeredBy ?? scenario.selected;
+  const isAnswer = c.key === answeredKey;
+  const blocked = step >= 3 && Boolean(c.blocked);
+  const below = step >= 4 && !c.blocked && c.quality < scenario.bar;
+  const picked = step >= 5 && selected;
+  const failedHere = picked && scenario.outcome?.kind === "fallback" && rerouted;
+  const fallbackHere = scenario.outcome?.kind === "fallback" && isAnswer && rerouted;
+  const retrying = picked && scenario.outcome?.kind === "retry" && step === 6;
+  const answeredHere = step >= 7 && isAnswer;
+  const visible = step >= 2;
+  const dim = blocked || below || (step >= 5 && !picked && !fallbackHere);
+  const pass = c.quality >= scenario.bar && !c.blocked;
 
-function VerticalConnector({
-  active,
-  animate,
-  packet = false,
-  bounce = false,
-  id = "v",
-}: {
-  active: boolean;
-  animate: boolean;
-  packet?: boolean;
-  bounce?: boolean;
-  id?: string;
-}) {
-  return (
-    <div aria-hidden="true" className="relative mx-auto h-8 w-px bg-[var(--color-border)] lg:hidden">
-      {animate && packet && <Packet key={id} axis="y" distance={24} bounce={bounce} />}
-      {!packet && active && <span className="absolute bottom-0 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--color-accent)]" />}
-    </div>
-  );
-}
+  let tag: { text: string; color: string } | null = null;
+  if (answeredHere)
+    tag = {
+      text:
+        scenario.outcome?.kind === "fallback"
+          ? "fallback · answered"
+          : scenario.outcome?.kind === "retry"
+            ? "retried · answered"
+            : "answered",
+      color: C.green,
+    };
+  else if (failedHere) tag = { text: "provider error", color: C.red };
+  else if (fallbackHere) tag = { text: "fallback", color: C.green };
+  else if (retrying) tag = { text: phase === 0 ? "empty answer" : "retry · more room", color: phase === 0 ? C.red : C.accent };
+  else if (picked) tag = { text: "picked", color: C.accent };
+  else if (blocked) tag = { text: c.blocked!, color: "rgba(255,255,255,0.6)" };
+  else if (below) tag = { text: "below the bar", color: "rgba(255,255,255,0.6)" };
 
-/** A small dot that travels to the provider and back; on failure it flashes red and goes again. */
-function Packet({ axis, distance, bounce }: { axis: "x" | "y"; distance: number; bounce: boolean }) {
-  const path = bounce ? [0, distance, 0, 0, distance, 0] : [0, distance, 0];
-  const times = bounce ? [0, 0.22, 0.42, 0.55, 0.78, 1] : [0, 0.5, 1];
-  const duration = bounce ? 2.4 : 1.3;
-  const pos = axis === "x" ? "left-0 top-1/2 -mt-1" : "top-0 left-1/2 -ml-1";
+  const glow = failedHere ? C.red : fallbackHere || answeredHere ? C.green : picked ? C.accent : null;
+  const comet =
+    animate &&
+    step === 6 &&
+    ((picked && (!scenario.outcome || phase === 0 || scenario.outcome.kind === "retry")) || (fallbackHere && phase === 1));
+  const q = qPos(c.quality);
+  const delay = animate && step === 2 ? 0.25 + index * 0.07 : 0;
+
   return (
-    <>
-      <motion.span
-        className={`absolute ${pos} h-2 w-2 rounded-full bg-[var(--color-accent)]`}
-        initial={{ [axis]: 0 }}
-        animate={{ [axis]: path }}
-        transition={{ duration, times, ease: "easeInOut" }}
+    <motion.div
+      className="absolute inset-x-0 overflow-visible rounded-xl"
+      style={{ top: index * (ROW_H + ROW_GAP), height: ROW_H }}
+      initial={false}
+      animate={{ opacity: visible ? (dim ? 0.4 : 1) : 0.2 }}
+      transition={{ duration: animate ? 0.35 : 0 }}
+    >
+      <div
+        className="absolute inset-0 rounded-xl border transition-[background,border-color,box-shadow] duration-300"
+        style={{
+          borderColor: glow ? `${glow}88` : "transparent",
+          background: glow ? `linear-gradient(90deg, ${glow}26, ${glow}0a 60%, transparent)` : "transparent",
+          boxShadow: glow ? `inset 0 0 0 1px ${glow}33, 0 0 28px ${glow}22` : undefined,
+        }}
       />
-      {bounce && (
+      <div
+        aria-hidden
+        className="absolute inset-x-3 bottom-[-4px] h-px"
+        style={{ background: index < ROWS - 1 ? "rgba(255,255,255,0.06)" : "transparent" }}
+      />
+
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
+      {comet && (
         <motion.span
-          className={`absolute ${pos} h-2 w-2 rounded-full bg-[var(--color-error,#dc2626)]`}
-          initial={{ opacity: 0, [axis]: distance }}
-          animate={{ opacity: [0, 1, 0], [axis]: [distance, distance * 0.6, 0] }}
-          transition={{ duration: 0.8, delay: duration * 0.2, ease: "easeOut" }}
+          aria-hidden
+          key={`${scenario.id}-${c.key}-${phase}`}
+          className="absolute inset-y-0 w-1/3"
+          style={{ background: `linear-gradient(90deg, transparent, ${glow ?? C.accent}55 70%, ${glow ?? C.accent})` }}
+          initial={{ left: "-33%" }}
+          animate={{ left: "100%" }}
+          transition={{ duration: 1.05, ease: "easeInOut" }}
         />
       )}
-    </>
-  );
-}
+      </div>
 
-function CountUp({ value, run }: { value: number; run: boolean }) {
-  const [n, setN] = useState(run ? 0 : value);
-  useEffect(() => {
-    if (!run) {
-      setN(value);
-      return;
-    }
-    let raf = 0;
-    let start: number | null = null;
-    const tick = (t: number) => {
-      start ??= t;
-      const k = Math.max(0, Math.min(1, (t - start) / 900));
-      setN(Math.round(value * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value, run]);
-  return <>{n}</>;
+      <div className={`relative grid h-full ${COLS} items-center gap-3 px-3`}>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/[0.07]">
+            <ProviderLogo provider={m.provider} size={14} tone="dark" />
+          </span>
+          <div className="min-w-0">
+            <p className={["truncate font-mono text-[11.5px] text-white sm:text-[12.5px]", blocked ? "line-through decoration-white/40" : ""].join(" ")}>
+              {m.name}
+            </p>
+            <p className="truncate text-[10.5px] leading-4" style={{ color: tag ? tag.color : "rgba(255,255,255,0.55)" }}>
+              {tag ? tag.text : m.provider}
+            </p>
+          </div>
+        </div>
+
+        <span className="text-right font-mono text-[12px] tabular-nums text-white/85">{visible ? usd(c.cost) : "—"}</span>
+
+        <div className="relative h-full">
+          <div className="absolute inset-y-0 left-0 right-7">
+            <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/10" />
+            <motion.span
+              className="absolute left-0 top-1/2 h-[3px] w-full origin-left -translate-y-1/2 rounded-full"
+              style={{
+                background: blocked
+                  ? "repeating-linear-gradient(90deg, rgba(255,255,255,0.4) 0 4px, transparent 4px 8px)"
+                  : pass && step >= 4
+                    ? C.accent
+                    : "rgba(255,255,255,0.55)",
+                boxShadow: pass && step >= 4 && !blocked ? `0 0 10px ${C.accent}aa` : undefined,
+              }}
+              initial={false}
+              animate={{ scaleX: visible ? q : 0 }}
+              transition={{ duration: animate ? 0.7 : 0, delay, ease: [0.22, 1, 0.36, 1] }}
+            />
+            <motion.span
+              aria-hidden
+              className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+              style={{ background: pass && step >= 4 && !blocked ? C.accent : "rgba(255,255,255,0.75)" }}
+              initial={false}
+              animate={{ left: `${(visible ? q : 0) * 100}%`, opacity: visible ? 1 : 0 }}
+              transition={{ duration: animate ? 0.7 : 0, delay, ease: [0.22, 1, 0.36, 1] }}
+            />
+          </div>
+          <span className="absolute right-0 top-1/2 -translate-y-1/2 font-mono text-[10.5px] tabular-nums text-white/75">
+            {visible ? Math.round(c.quality * 100) : ""}
+          </span>
+          <span className="sr-only">Predicted quality {Math.round(c.quality * 100)}%</span>
+        </div>
+      </div>
+    </motion.div>
+  );
 }

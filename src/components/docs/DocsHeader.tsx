@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { List, X } from "@phosphor-icons/react";
+import { List, X } from "@/components/icons";
 
 import DocsSearch from "./DocsSearch";
 import DocsSidebar from "./DocsSidebar";

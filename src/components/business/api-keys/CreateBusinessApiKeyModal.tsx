@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-import { Key, X } from "@phosphor-icons/react";
+import { Key, X } from "@/components/icons";
 
 interface CreateBusinessApiKeyModalProps {
   onClose: () => void;

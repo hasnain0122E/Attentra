@@ -3,7 +3,7 @@ import {
   ArrowRight,
   ArrowsClockwise,
   CheckCircle,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import type { OverviewRecentRequest } from "@/lib/dashboard/overview-queries";
 

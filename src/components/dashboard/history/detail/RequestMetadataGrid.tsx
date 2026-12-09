@@ -6,7 +6,7 @@ import {
   Robot,
   Stack,
   Target,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import type { ElementType } from "react";
 

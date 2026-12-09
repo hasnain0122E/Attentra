@@ -2,18 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  ArrowRight,
-  CaretDown,
-  CheckCircle,
-  ChartBar,
-  CurrencyDollar,
-  Gauge,
-  Play,
-  Sparkle,
-  TerminalWindow,
-  Lightning,
-} from "@phosphor-icons/react";
+import { ArrowRight, CaretDown, CheckCircle, CurrencyDollar, Gauge, Play, Sparkle, Lightning } from "@/components/icons";
 
 import { EXTRA_CANDIDATE, THREE_TIER_EXAMPLE, usd } from "@/lib/marketing/examples";
 
@@ -157,7 +146,7 @@ export default function ProductDemo() {
   return (
     <section
       id="product-demo"
-      className="attentra-atmosphere attendra-atmosphere-strong relative overflow-hidden bg-white py-28 sm:py-36 lg:py-44"
+      className="attentra-atmosphere attendra-atmosphere-strong relative overflow-hidden bg-white py-24 sm:py-28 lg:py-32"
     >
       {/* =====================================================
           ATMOSPHERE
@@ -185,13 +174,9 @@ export default function ProductDemo() {
             transition={{ duration: 0.6 }}
             className="flex items-center justify-center gap-2"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-              <TerminalWindow size={14} />
-            </span>
-
-            <span className="attentra-label text-[var(--color-accent)]">
-              Interactive simulation
-            </span>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--color-foreground-secondary)]">
+              <span className="text-[var(--color-accent-deep)]">05</span> / Interactive simulation
+            </p>
           </motion.div>
 
           <motion.h2
@@ -207,7 +192,7 @@ export default function ProductDemo() {
             Give it a task.
             <br />
 
-            <span className="text-[var(--color-accent)]">
+            <span className="text-[var(--color-foreground-secondary)]">
               See how it routes.
             </span>
           </motion.h2>

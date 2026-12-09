@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, List, X } from "@phosphor-icons/react";
+import { ArrowUpRight, List, X } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 const navItems = [
+  { label: "Engine", href: "#engine" },
   { label: "Results", href: "#results" },
   { label: "How it works", href: "#how-it-works" },
   { label: "Demo", href: "#product-demo" },
-  { label: "Benefits", href: "#why-attentra" },
   { label: "Pricing", href: "#pricing" },
   { label: "Docs", href: "/docs" },
 ];

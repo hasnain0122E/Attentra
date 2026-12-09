@@ -2,7 +2,7 @@ import {
   CheckCircle,
   ArrowsClockwise,
   Lightning,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 interface RoutingHealthProps {
   successRate: number;

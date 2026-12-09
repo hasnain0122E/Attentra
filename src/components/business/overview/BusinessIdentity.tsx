@@ -2,7 +2,7 @@
 
 import {
   Buildings,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 import {
   useBusiness,

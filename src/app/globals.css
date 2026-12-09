@@ -501,3 +501,21 @@ body {
 @theme {
   --font-reservation: "Reservation Wide", sans-serif;
 }
+/* Routing engine timeline: one step filling */
+@keyframes attentra-fill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+/* Hero entrance: plain CSS so it runs before hydration (keeps LCP at first paint) */
+@keyframes attentra-rise {
+  from { opacity: 0.001; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+.attentra-enter {
+  animation: attentra-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--enter-delay, 0s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .attentra-enter { animation: none; }
+}
