@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import ActionResult from "./ActionResult";
 import { GuardedDialog, useGuardedPost } from "./useGuardedPost";
 
 interface Props {
   action: string;
   label: string;
   body?: Record<string, unknown>;
-  /** Show the JSON result under the button (sync results, counts). */
+  /** Show a summary of the result under the button (sync results, counts). */
   showResult?: boolean;
   tone?: "default" | "danger";
   /** Optional text input sent as body[inputName]. */
@@ -55,11 +56,7 @@ export default function ActionButton({ action, label, body = {}, showResult, ton
         </button>
       </div>
       <GuardedDialog guarded={guarded} title={`${label}?`} />
-      {showResult && result !== null && (
-        <pre className="mt-2 max-h-72 overflow-auto rounded-xl bg-[var(--color-surface-soft)] p-3 font-mono text-[10px] leading-4">
-          {JSON.stringify(result, null, 2)}
-        </pre>
-      )}
+      {showResult && result !== null && <ActionResult action={action} result={result} />}
     </div>
   );
 }
