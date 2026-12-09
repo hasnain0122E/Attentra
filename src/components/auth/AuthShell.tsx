@@ -33,13 +33,13 @@ export default function AuthShell({
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
         {/* Main accent glow */}
-        <div className="absolute left-1/2 top-[-20rem] h-[42rem] w-[42rem] -translate-x-1/2 rounded-full bg-[var(--color-accent-soft)] opacity-45 blur-[150px]" />
+        <div className="absolute left-1/2 top-[-20rem] h-[42rem] w-[42rem] -translate-x-1/2 attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-45 attentra-glow blur-[150px]" />
 
         {/* Secondary glow */}
-        <div className="absolute bottom-[-18rem] right-[-12rem] h-[34rem] w-[34rem] rounded-full bg-[var(--color-accent-soft)] opacity-20 blur-[150px]" />
+        <div className="absolute bottom-[-18rem] right-[-12rem] h-[34rem] w-[34rem] attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-20 attentra-glow blur-[150px]" />
 
         {/* Subtle left glow */}
-        <div className="absolute bottom-[-16rem] left-[-16rem] h-[30rem] w-[30rem] rounded-full bg-[var(--color-accent-soft)] opacity-10 blur-[140px]" />
+        <div className="absolute bottom-[-16rem] left-[-16rem] h-[30rem] w-[30rem] attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-10 attentra-glow blur-[140px]" />
       </div>
 
       <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-10 sm:px-6 sm:py-14">

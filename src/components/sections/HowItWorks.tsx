@@ -58,7 +58,7 @@ export default function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="attentra-atmosphere attendra-atmosphere-medium relative overflow-hidden bg-white py-24 sm:py-28 lg:py-32"
+      className="attentra-atmosphere attendra-atmosphere-medium relative overflow-hidden bg-white py-16 sm:py-28 lg:py-32"
     >
       {/* =====================================================
           BACKGROUND ATMOSPHERE
@@ -68,9 +68,9 @@ export default function HowItWorks() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
       >
-        <div className="absolute left-1/2 top-[-16rem] h-[36rem] w-[36rem] -translate-x-1/2 rounded-full bg-[var(--color-accent-soft)] opacity-25 blur-[140px]" />
+        <div className="absolute left-1/2 top-[-16rem] h-[36rem] w-[36rem] -translate-x-1/2 attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-25 attentra-glow blur-[140px]" />
 
-        <div className="absolute bottom-[-18rem] left-[-10rem] h-[32rem] w-[32rem] rounded-full bg-[var(--color-accent-soft)] opacity-10 blur-[140px]" />
+        <div className="absolute bottom-[-18rem] left-[-10rem] h-[32rem] w-[32rem] attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-10 attentra-glow blur-[140px]" />
       </div>
 
       <div className="attentra-container relative">
@@ -103,7 +103,7 @@ export default function HowItWorks() {
               delay: 0.08,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-0.055em] text-[var(--color-foreground)] sm:text-5xl lg:text-6xl"
+            className="mt-6 text-[1.75rem] font-semibold leading-[1.02] tracking-[-0.055em] text-[var(--color-foreground)] sm:text-5xl lg:text-6xl"
           >
             Follow one request
             <br />

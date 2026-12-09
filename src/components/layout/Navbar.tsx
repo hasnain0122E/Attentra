@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, List, X } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
@@ -34,9 +33,44 @@ export default function Navbar() {
     };
   }, []);
 
-  const closeMobile = () => {
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const closeMobile = useCallback(() => {
     setMobileOpen(false);
-  };
+  }, []);
+
+  // Mobile menu: focus moves in, Tab stays inside (menu + toggle), Escape closes and returns focus.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const menu = menuRef.current;
+    const toggle = toggleRef.current;
+    const focusables = () =>
+      [toggle, ...(menu ? Array.from(menu.querySelectorAll<HTMLElement>("a[href]")) : [])].filter(
+        (el): el is HTMLElement => Boolean(el),
+      );
+    focusables()[1]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeMobile();
+        toggle?.focus();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = focusables();
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileOpen, closeMobile]);
 
   return (
     <>
@@ -44,31 +78,11 @@ export default function Navbar() {
           DESKTOP + MOBILE HEADER
           ========================================================= */}
 
-      <motion.header
-        initial={{
-          y: -20,
-          opacity: 0,
-        }}
-        animate={{
-          y: 0,
-          opacity: 1,
-        }}
-        transition={{
-          duration: 0.6,
-          ease: [0.22, 1, 0.36, 1],
-        }}
-        className="pointer-events-none fixed left-0 right-0 top-0 z-50 px-4 pt-4 sm:px-6"
-      >
-        <motion.div
-          animate={{
-            maxWidth: scrolled ? 1100 : 1280,
-            y: scrolled ? 4 : 0,
-          }}
-          transition={{
-            duration: 0.35,
-            ease: [0.22, 1, 0.36, 1],
-          }}
+      <header className="attentra-drop pointer-events-none fixed left-0 right-0 top-0 z-50 px-5 pt-4 sm:px-6">
+        <div
+          style={{ maxWidth: scrolled ? 1100 : 1280, transform: scrolled ? "translateY(4px)" : undefined }}
           className={[
+            "transition-[max-width,transform] duration-300 ease-out",
             "attentra-container",
             "pointer-events-auto",
             "relative flex h-16 items-center justify-between",
@@ -151,15 +165,16 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((open) => !open)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-white md:hidden"
+            ref={toggleRef}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--color-border)] bg-white md:hidden"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             aria-controls="mobile-navigation"
           >
             {mobileOpen ? <X size={18} /> : <List size={18} />}
           </button>
-        </motion.div>
-      </motion.header>
+        </div>
+      </header>
 
       {/* =========================================================
           MOBILE NAVIGATION
@@ -172,33 +187,17 @@ export default function Navbar() {
           the sections underneath.
           ========================================================= */}
 
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
+      {mobileOpen && (
+          <div
             id="mobile-navigation"
-            initial={{
-              opacity: 0,
-              y: -10,
-            }}
-            animate={{
-              opacity: 1,
-              y: 0,
-            }}
-            exit={{
-              opacity: 0,
-              y: -10,
-            }}
-            transition={{
-              duration: 0.25,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="pointer-events-auto fixed left-0 right-0 top-0 z-40 px-4 pt-[5.25rem] sm:px-6 md:hidden"
+            ref={menuRef}
+            className="attentra-drop pointer-events-auto fixed left-0 right-0 top-0 z-40 px-5 pt-[5.25rem] sm:px-6 md:hidden"
           >
             <div className="attentra-container rounded-3xl border border-[var(--color-border)] bg-white p-3 shadow-[var(--shadow-lg)]">
               <nav className="flex flex-col">
                 {navItems.map((item) => {
                   const className =
-                    "rounded-2xl px-4 py-3.5 text-sm font-medium text-[var(--color-foreground-secondary)] transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-foreground)]";
+                    "rounded-2xl px-4 min-h-[48px] flex items-center py-3 text-sm font-medium text-[var(--color-foreground-secondary)] transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-foreground)]";
                   return item.href.startsWith("/") ? (
                     <Link key={item.label} href={item.href} onClick={closeMobile} className={className}>
                       {item.label}
@@ -213,7 +212,7 @@ export default function Navbar() {
                 <a
                   href="/login"
                   onClick={closeMobile}
-                  className="rounded-2xl px-4 py-3.5 text-sm font-medium text-[var(--color-foreground-secondary)] transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-foreground)]"
+                  className="rounded-2xl px-4 min-h-[48px] flex items-center py-3 text-sm font-medium text-[var(--color-foreground-secondary)] transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-foreground)]"
                 >
                   Log in
                 </a>
@@ -221,16 +220,15 @@ export default function Navbar() {
                 <a
                   href="/signup"
                   onClick={closeMobile}
-                  className="mt-1 flex items-center justify-center gap-2 rounded-2xl bg-[var(--color-accent)] px-4 py-3.5 text-sm font-medium text-white"
+                  className="mt-1 flex items-center justify-center gap-2 rounded-2xl bg-[var(--color-accent)] px-4 min-h-[48px] flex items-center py-3 text-sm font-medium text-white"
                 >
                   Get started
                   <ArrowUpRight size={15} />
                 </a>
               </nav>
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
     </>
   );
 }

@@ -63,9 +63,9 @@ export default function Pricing() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       >
-        <div className="absolute left-1/2 top-[-18rem] h-[38rem] w-[38rem] -translate-x-1/2 rounded-full bg-[var(--color-accent-soft)] opacity-20 blur-[140px]" />
+        <div className="absolute left-1/2 top-[-18rem] h-[38rem] w-[38rem] -translate-x-1/2 attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-20 attentra-glow blur-[140px]" />
 
-        <div className="absolute bottom-[-16rem] right-[-10rem] h-[30rem] w-[30rem] rounded-full bg-[var(--color-accent-soft)] opacity-10 blur-[130px]" />
+        <div className="absolute bottom-[-16rem] right-[-10rem] h-[30rem] w-[30rem] attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-10 attentra-glow blur-[130px]" />
       </div>
 
       <div className="attentra-container relative z-10">
@@ -187,7 +187,7 @@ export default function Pricing() {
               <Sparkle size={14} />
             </div>
 
-            <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-[var(--color-accent)]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--color-accent)]">
               How the planned fee would work
             </span>
           </div>
@@ -267,7 +267,7 @@ function PricingCard({
       {plan.featured && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute right-[-5rem] top-[-5rem] h-40 w-40 rounded-full bg-[var(--color-accent-soft)] opacity-60 blur-[70px]"
+          className="pointer-events-none absolute right-[-5rem] top-[-5rem] h-40 w-40 attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-60 attentra-glow blur-[70px]"
         />
       )}
 
@@ -278,7 +278,7 @@ function PricingCard({
           <div>
             <div
               className={[
-                "font-mono text-[7px] tracking-[0.14em]",
+                "font-mono text-[10px] tracking-[0.14em]",
                 plan.featured
                   ? "text-[var(--color-accent)]"
                   : "text-[var(--color-foreground-muted)]",
@@ -293,7 +293,7 @@ function PricingCard({
           </div>
 
           {plan.featured && (
-            <span className="rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 font-mono text-[7px] tracking-[0.08em] text-[var(--color-accent)]">
+            <span className="rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] text-[var(--color-accent)]">
               PREVIEW
             </span>
           )}
@@ -338,7 +338,7 @@ function PricingCard({
         {/* Features */}
 
         <div className="mt-7 flex-1">
-          <div className="font-mono text-[7px] tracking-[0.12em] text-[var(--color-foreground-muted)]">
+          <div className="font-mono text-[10px] tracking-[0.12em] text-[var(--color-foreground-muted)]">
             INCLUDED
           </div>
 
@@ -398,7 +398,7 @@ function FormulaStep({
 }) {
   return (
     <div>
-      <div className="font-mono text-[8px] tracking-[0.12em] text-[var(--color-accent)]">
+      <div className="font-mono text-[10px] tracking-[0.12em] text-[var(--color-accent)]">
         {step}
       </div>
 

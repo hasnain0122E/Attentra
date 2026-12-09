@@ -44,7 +44,7 @@ export default function WhyAttentra() {
   return (
     <section
       id="why-attentra"
-      className="attentra-atmosphere attendra-atmosphere-subtle relative overflow-hidden bg-[var(--color-background)] py-24 sm:py-28 lg:py-32"
+      className="attentra-atmosphere attendra-atmosphere-subtle relative overflow-hidden bg-[var(--color-background)] py-16 sm:py-28 lg:py-32"
     >
       {/* =====================================================
           BACKGROUND
@@ -54,9 +54,9 @@ export default function WhyAttentra() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
       >
-        <div className="absolute left-[-12rem] top-[20%] h-[30rem] w-[30rem] rounded-full bg-[var(--color-accent-soft)] opacity-10 blur-[130px]" />
+        <div className="absolute left-[-12rem] top-[20%] h-[30rem] w-[30rem] attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-10 attentra-glow blur-[130px]" />
 
-        <div className="absolute right-[-12rem] bottom-[10%] h-[30rem] w-[30rem] rounded-full bg-[var(--color-accent-soft)] opacity-10 blur-[130px]" />
+        <div className="absolute right-[-12rem] bottom-[10%] h-[30rem] w-[30rem] attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-10 attentra-glow blur-[130px]" />
       </div>
 
       <div className="attentra-container relative">
@@ -91,7 +91,7 @@ export default function WhyAttentra() {
               duration: 0.7,
               delay: 0.1,
             }}
-            className="max-w-4xl text-4xl font-semibold leading-[1.02] tracking-[-0.055em] text-[var(--color-foreground)] sm:text-5xl lg:text-6xl"
+            className="max-w-4xl text-[1.75rem] font-semibold leading-[1.02] tracking-[-0.055em] text-[var(--color-foreground)] sm:text-5xl lg:text-6xl"
           >
             What changes
             <br />
@@ -126,7 +126,7 @@ export default function WhyAttentra() {
               >
                 {/* Number */}
 
-                <div className="font-mono text-[9px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
+                <div className="font-mono text-[10px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
                   {item.number}
                 </div>
 
@@ -138,7 +138,7 @@ export default function WhyAttentra() {
                     className="text-[var(--color-accent)]"
                   />
 
-                  <span className="font-mono text-[9px] font-medium tracking-[0.13em] text-[var(--color-foreground-secondary)]">
+                  <span className="font-mono text-[10px] font-medium tracking-[0.13em] text-[var(--color-foreground-secondary)]">
                     {item.label}
                   </span>
                 </div>
@@ -162,7 +162,7 @@ export default function WhyAttentra() {
                     {item.metric}
                   </div>
 
-                  <div className="mt-1 font-mono text-[8px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
+                  <div className="mt-1 font-mono text-[10px] tracking-[0.1em] text-[var(--color-foreground-muted)]">
                     {item.metricLabel.toUpperCase()}
                   </div>
                 </div>

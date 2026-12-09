@@ -1,7 +1,6 @@
 import './globals.css';
 import type { Metadata } from 'next';
 import { Space_Grotesk, Inter, JetBrains_Mono } from 'next/font/google';
-import { AuthProvider } from '@/components/providers/AuthProvider';
 
 const display = Space_Grotesk({
   subsets: ['latin'],
@@ -45,9 +44,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${display.variable} ${body.variable} ${mono.variable}`}>
+      <head>
+        <link rel="preload" href="/fonts/Reservation%20Wide%20Regular.ttf" as="font" type="font/ttf" crossOrigin="anonymous" />
+        {/* Marks low-end and data-saving devices before first paint so CSS can drop heavy effects. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var n=navigator;if((n.hardwareConcurrency||8)<=4||(n.deviceMemory&&n.deviceMemory<=4)||(n.connection&&n.connection.saveData))document.documentElement.setAttribute('data-lite','')}catch(e){}",
+          }}
+        />
+      </head>
       <body className="font-body">
-        <AuthProvider>{children}</AuthProvider>
+        {children}
       </body>
     </html>
   );

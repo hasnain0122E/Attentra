@@ -79,6 +79,11 @@ body {
    ATTENTRA — LAYOUT
    ========================================================= */
 
+/* Side gutters: 20px phones, 24px from 640px, 32px from 1024px. */
+:root { --container-padding: 1.25rem; }
+@media (min-width: 640px) { :root { --container-padding: 1.5rem; } }
+@media (min-width: 1024px) { :root { --container-padding: 2rem; } }
+
 .attentra-container {
   width: min(
     calc(100% - (var(--container-padding) * 2)),
@@ -420,18 +425,18 @@ body {
    ATTENTRA — RESPONSIVE
    ========================================================= */
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   :root {
-    --container-padding: 1rem;
+    --container-padding: 1.25rem;
   }
 
   .attentra-display {
-    font-size: clamp(3rem, 14vw, 4.5rem);
-    letter-spacing: -0.06em;
+    font-size: clamp(2.25rem, 10.5vw, 3.25rem);
+    letter-spacing: -0.045em;
   }
 
   .attentra-heading {
-    font-size: clamp(2.5rem, 11vw, 4rem);
+    font-size: clamp(2rem, 8.5vw, 2.75rem);
   }
 
   .attentra-body {
@@ -503,8 +508,8 @@ body {
 }
 /* Routing engine timeline: one step filling */
 @keyframes attentra-fill {
-  from { width: 0%; }
-  to { width: 100%; }
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 /* Hero entrance: plain CSS so it runs before hydration (keeps LCP at first paint) */
@@ -516,6 +521,30 @@ body {
   animation: attentra-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--enter-delay, 0s);
 }
+@keyframes attentra-drop {
+  from { opacity: 0.001; transform: translateY(-14px); }
+  to { opacity: 1; transform: none; }
+}
+.attentra-drop { animation: attentra-drop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .attentra-enter { animation: none; }
+  .attentra-enter, .attentra-drop { animation: none; }
+}
+
+/* Phones: drop the big blurred glows. Large filter: blur() layers are the main
+   cause of scroll jank on mobile GPUs, and the page reads calmer without them. */
+@media (max-width: 767px) {
+  .attentra-atmosphere::before,
+  .attentra-atmosphere::after {
+    display: none;
+  }
+  .attentra-glow,
+  .attentra-blob {
+    display: none !important;
+  }
+}
+
+/* Low-end or data-saving devices get the same calm look on any width. */
+html[data-lite] .attentra-blob,
+html[data-lite] .attentra-glow {
+  display: none !important;
 }

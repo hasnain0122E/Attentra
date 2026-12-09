@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
 import {
   ArrowUpRight,
 } from "@/components/icons";
@@ -40,7 +39,7 @@ export default function Footer() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="absolute bottom-[-18rem] left-1/2 h-[32rem] w-[32rem] -translate-x-1/2 rounded-full bg-[var(--color-accent-soft)] opacity-10 blur-[140px]" />
+        <div className="absolute bottom-[-18rem] left-1/2 h-[32rem] w-[32rem] -translate-x-1/2 attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-10 attentra-glow blur-[140px]" />
       </div>
 
       <div className="attentra-container relative z-10">
@@ -53,23 +52,7 @@ export default function Footer() {
               BRAND
               ===================================================== */}
 
-          <motion.div
-            initial={{
-              opacity: 0,
-              y: 15,
-            }}
-            whileInView={{
-              opacity: 1,
-              y: 0,
-            }}
-            viewport={{
-              once: true,
-            }}
-            transition={{
-              duration: 0.55,
-            }}
-            className="max-w-sm"
-          >
+          <div className="max-w-sm">
             <a
               href="#top"
               className="group inline-flex items-center"
@@ -87,7 +70,7 @@ export default function Footer() {
               OpenAI, Anthropic and Google — and shows you why.
             </p>
 
-          </motion.div>
+          </div>
 
           {/* =====================================================
               PRODUCT
@@ -96,7 +79,6 @@ export default function Footer() {
           <FooterColumn
             title="Product"
             links={productLinks}
-            delay={0.08}
           />
 
           {/* =====================================================
@@ -106,7 +88,6 @@ export default function Footer() {
           <FooterColumn
             title="Developers"
             links={developerLinks}
-            delay={0.14}
           />
 
           {/* =====================================================
@@ -116,7 +97,6 @@ export default function Footer() {
           <FooterColumn
             title="Resources"
             links={resourceLinks}
-            delay={0.2}
           />
         </div>
 
@@ -174,33 +154,15 @@ export default function Footer() {
 function FooterColumn({
   title,
   links,
-  delay,
 }: {
   title: string;
   links: {
     label: string;
     href: string;
   }[];
-  delay: number;
 }) {
   return (
-    <motion.div
-      initial={{
-        opacity: 0,
-        y: 15,
-      }}
-      whileInView={{
-        opacity: 1,
-        y: 0,
-      }}
-      viewport={{
-        once: true,
-      }}
-      transition={{
-        duration: 0.55,
-        delay,
-      }}
-    >
+    <div>
       <div className="font-mono text-[10px] tracking-[0.14em] text-[var(--color-foreground-secondary)]">
         {title.toUpperCase()}
       </div>
@@ -208,7 +170,7 @@ function FooterColumn({
       <nav className="mt-5 flex flex-col items-start gap-3.5">
         {links.map((link) => {
           const className =
-            "group flex items-center gap-1 text-xs text-[var(--color-foreground-secondary)] transition-colors duration-200 hover:text-[var(--color-foreground)]";
+            "group flex min-h-[32px] items-center gap-1 text-xs sm:min-h-0 text-[var(--color-foreground-secondary)] transition-colors duration-200 hover:text-[var(--color-foreground)]";
           const content = (
             <>
               {link.label}
@@ -231,6 +193,6 @@ function FooterColumn({
           );
         })}
       </nav>
-    </motion.div>
+    </div>
   );
 }

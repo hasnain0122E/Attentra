@@ -6,6 +6,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { ArrowRight } from "@/components/icons";
 import { ProviderLogo } from "@/components/icons/ProviderLogo";
 import { BASELINES, HEADLINE } from "@/lib/marketing/benchmark";
+import { isLiteDevice } from "@/lib/ui/device";
 
 // WebGL threads load after hydration so the headline paints first.
 const WebThreads = dynamic(() => import("@/components/reactbits/WebThreads/WebThreads"), { ssr: false });
@@ -17,7 +18,7 @@ function useLiveThreads() {
   const [live, setLive] = useState(false);
   useEffect(() => {
     const ok = window.matchMedia("(min-width: 1024px) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
-    if (!ok.matches) return;
+    if (!ok.matches || isLiteDevice()) return;
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const idle = (cb: () => void) => (w.requestIdleCallback ? w.requestIdleCallback(cb, { timeout: 2500 }) : setTimeout(cb, 1200));
     const start = () => idle(() => setLive(true));
@@ -38,7 +39,7 @@ export default function Hero() {
     >
       {/* Paper grain + warm light */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-20">
-        <div className="absolute -top-40 right-[-10%] h-[36rem] w-[36rem] rounded-full bg-[var(--color-accent-soft)] blur-[120px]" />
+        <div className="absolute -top-40 right-[-10%] h-[36rem] w-[36rem] attentra-blob rounded-full bg-[var(--color-accent-soft)] attentra-glow blur-[120px]" />
       </div>
 
       <div className="attentra-container relative">
@@ -48,7 +49,7 @@ export default function Hero() {
 
         <h1
           style={{ "--enter-delay": "0.12s" } as CSSProperties}
-          className="attentra-enter mt-6 font-reservation text-[2.6rem] uppercase leading-[0.95] tracking-[-0.045em] text-[var(--color-foreground)] sm:text-6xl lg:text-[5rem] xl:text-[5.6rem]"
+          className="attentra-enter mt-6 font-reservation text-[clamp(2.1rem,9.4vw,2.6rem)] uppercase leading-[0.95] tracking-[-0.045em] text-[var(--color-foreground)] sm:text-6xl lg:text-[5rem] xl:text-[5.6rem]"
         >
           <span className="block sm:whitespace-nowrap">Top-model answers.</span>
           <span className="block text-[var(--color-accent-hover)] lg:whitespace-nowrap">Up to {HEADLINE.vsSonnetPct}% lower cost.</span>
@@ -56,10 +57,10 @@ export default function Hero() {
 
         <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,34rem)_1fr] lg:items-end">
           <div className="attentra-enter" style={{ "--enter-delay": "0.28s" } as CSSProperties}>
-            <p className="text-lg leading-8 text-[var(--color-foreground-secondary)]">
+            <p className="text-base leading-[1.6] text-[var(--color-foreground-secondary)] sm:text-lg sm:leading-8">
               Attentra reads each request, predicts which model will answer it well and sends it to the cheapest one
-              that will. When a provider fails or an answer comes back blank, it reroutes, and every decision comes
-              back with its reason and its cost.
+              that will.<span className="hidden sm:inline"> When a provider fails or an answer comes back blank, it reroutes, and every decision comes
+              back with its reason and its cost.</span>
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <a
@@ -93,7 +94,7 @@ export default function Hero() {
           </dl>
             <a
               href="#results"
-              className="mt-4 block text-xs text-[var(--color-foreground-secondary)] underline decoration-[var(--color-border-strong)] underline-offset-4 transition-colors hover:text-[var(--color-foreground)] hover:decoration-[var(--color-foreground)]"
+              className="mt-4 hidden text-xs sm:block text-[var(--color-foreground-secondary)] underline decoration-[var(--color-border-strong)] underline-offset-4 transition-colors hover:text-[var(--color-foreground)] hover:decoration-[var(--color-foreground)]"
             >
               Measured on our benchmark: real API calls, two judges per answer
             </a>
@@ -132,6 +133,7 @@ export default function Hero() {
                 return (
                   <path
                     key={i}
+                    className={i % 2 ? "hidden sm:block" : undefined}
                     d={`M0 ${y} C 480 ${y}, 560 140, 720 140 S 960 ${y}, 1440 ${y}`}
                     fill="none"
                     stroke="#d97745"

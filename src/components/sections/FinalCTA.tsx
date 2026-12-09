@@ -7,7 +7,7 @@ export default function FinalCTA() {
   return (
     <section
       id="get-started"
-      className="attentra-atmosphere attentra-atmosphere-strongest relative isolate overflow-hidden bg-[var(--color-background)] py-24 sm:py-32 lg:py-40"
+      className="attentra-atmosphere attentra-atmosphere-strongest relative isolate overflow-hidden bg-[var(--color-background)] py-16 sm:py-32 lg:py-40"
     >
       {/* =========================================================
           ATMOSPHERE
@@ -28,11 +28,11 @@ export default function FinalCTA() {
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="absolute left-1/2 top-[5%] h-[34rem] w-[34rem] -translate-x-1/2 rounded-full bg-[var(--color-accent-soft)] blur-[130px]"
+          className="absolute left-1/2 top-[5%] h-[34rem] w-[34rem] -translate-x-1/2 attentra-blob rounded-full bg-[var(--color-accent-soft)] attentra-glow blur-[130px]"
         />
 
         {/* Secondary glow */}
-        <div className="absolute bottom-[-18rem] left-1/2 h-[30rem] w-[30rem] -translate-x-1/2 rounded-full bg-[var(--color-accent-soft)] opacity-20 blur-[120px]" />
+        <div className="absolute bottom-[-18rem] left-1/2 h-[30rem] w-[30rem] -translate-x-1/2 attentra-blob rounded-full bg-[var(--color-accent-soft)] opacity-20 attentra-glow blur-[120px]" />
       </div>
 
       <div className="attentra-container relative z-10">
