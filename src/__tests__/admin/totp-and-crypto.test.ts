@@ -54,9 +54,10 @@ describe("TOTP (RFC 6238)", () => {
 
 describe("secrets at rest", () => {
   it("round-trips with AES-256-GCM and rejects tampering", () => {
-    const enc = encryptSecret("JBSWY3DPEHPK3PXP");
-    expect(enc).not.toContain("JBSWY3DPEHPK3PXP");
-    expect(decryptSecret(enc)).toBe("JBSWY3DPEHPK3PXP");
+    const sample = base32Encode(randomBytes(10));
+    const enc = encryptSecret(sample);
+    expect(enc).not.toContain(sample);
+    expect(decryptSecret(enc)).toBe(sample);
     const [iv, tag, body] = enc.split(".");
     const tampered = [iv, tag, Buffer.from("x" + body).toString("base64url")].join(".");
     expect(() => decryptSecret(tampered)).toThrow();
