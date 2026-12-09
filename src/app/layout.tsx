@@ -1,23 +1,32 @@
 import './globals.css';
 import type { Metadata } from 'next';
-import { Space_Grotesk, Inter, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 
-const display = Space_Grotesk({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+const display = localFont({
+  src: [
+    { path: './fonts/space-grotesk-latin-500-normal.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/space-grotesk-latin-600-normal.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/space-grotesk-latin-700-normal.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-display',
+  display: 'swap',
 });
 
-const body = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const body = localFont({
+  src: './fonts/inter-latin-wght-normal.woff2',
+  weight: '100 900',
+  style: 'normal',
   variable: '--font-body',
+  display: 'swap',
 });
 
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
+const mono = localFont({
+  src: [
+    { path: './fonts/jetbrains-mono-latin-400-normal.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/jetbrains-mono-latin-500-normal.woff2', weight: '500', style: 'normal' },
+  ],
   variable: '--font-mono',
+  display: 'swap',
 });
 
 const TITLE = "Attentra — Top-model answers. Up to 44% lower cost.";
