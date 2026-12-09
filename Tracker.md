@@ -223,3 +223,17 @@ Report: `docs/PHASE_3C_DEVELOPER_DOCS_AND_REQUEST_TRANSPARENCY.md`
 - [x] Tests: aggregation, authorization, explanation, estimates guard; full suite, tsc, build pass
 - [ ] Set `ADMIN_EMAILS` in Vercel
 - [ ] Eval run summaries in the database (admin page says "no saved eval run" until then)
+
+---
+
+## Self-improving routing — Step 12.1: admin console (2026-12-09)
+
+- [x] Separate `/admin` area (own layout, login, sessions); no product links; product never imports it
+- [x] Two-step admin sign-in: Google + authenticator code (TOTP), recovery codes, lockout, per-IP rate limit, optional IP allowlist
+- [x] Migration `20261209000000_admin_console`: AppSetting, AdminAuditLog, PlatformAdmin, AdminSession, AdminFactor
+- [x] Live settings (console > env > default, 30 s cache) for 18 routing and catalog switches, with risk levels, typed confirmation and step-up
+- [x] Maintenance: price/catalog sync, DB status, model activate/hold, quality-model rollback, synthetic-data delete, settings reload
+- [x] Platform analysis for all users with drill-downs and CSV; fallback rate now counted from execution attempts only
+- [x] Tests: TOTP vectors, lockout, sessions, settings resolution, rollback, 404 sweep, step-up, no secrets in responses
+- [ ] Set `ADMIN_TOTP_KEY` (and `ADMIN_EMAILS`) in Vercel, deploy (applies the migration), enrol at /admin/login
+- [ ] Signed-in console screens visually verified

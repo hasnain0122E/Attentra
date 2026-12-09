@@ -27,6 +27,7 @@ import type {
   BillingBaselineInfo,
   ConsumerBillingData,
 } from "./types";
+import { settingRaw } from "@/lib/settings/runtime";
 
 // ─────────────────────────────────────────────────────
 // OPTIONS
@@ -113,7 +114,7 @@ function validateOptions(
 async function resolveConsumerBaseline(
   prisma: PrismaClient,
 ): Promise<BillingBaselineInfo> {
-  const identifier = process.env.CONSUMER_BASELINE_MODEL?.trim();
+  const identifier = settingRaw("CONSUMER_BASELINE_MODEL")?.trim();
 
   if (!identifier) {
     return { configured: false };

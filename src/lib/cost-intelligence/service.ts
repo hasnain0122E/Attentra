@@ -6,6 +6,7 @@ import type {
   ModelPricing,
   TokenUsage,
 } from "./types";
+import { settingRaw } from "@/lib/settings/runtime";
 
 export interface PersistRequestCostInput {
   requestId: string;
@@ -46,7 +47,7 @@ function toModelPricing(model: {
 async function resolveConsumerBaselineModel(
   prisma: PrismaClient,
 ): Promise<{ id: string; inputPricePer1k: unknown; outputPricePer1k: unknown } | null> {
-  const identifier = process.env.CONSUMER_BASELINE_MODEL?.trim();
+  const identifier = settingRaw("CONSUMER_BASELINE_MODEL")?.trim();
 
   if (!identifier) {
     return null;
@@ -221,7 +222,7 @@ export async function persistRequestCostIntelligence(
 
       const reason = businessBaselineModelId
         ? "BASELINE_MODEL_NOT_FOUND"
-        : !request.businessId && process.env.CONSUMER_BASELINE_MODEL?.trim()
+        : !request.businessId && settingRaw("CONSUMER_BASELINE_MODEL")?.trim()
           ? "CONSUMER_BASELINE_MODEL_NOT_FOUND"
           : "BASELINE_NOT_CONFIGURED";
 

@@ -1,15 +1,13 @@
 /**
  * Attentra — Admin access and routing-insights data (Phase 12)
  *
- * Admins are the emails listed in ADMIN_EMAILS (comma-separated,
- * case-insensitive). Empty or unset means nobody is an admin.
+ * Read-only loaders shared by the admin console. Access control lives in
+ * src/lib/admin (two-step admin sign-in); nothing here checks it.
  */
 
 import type { PrismaClient } from "@prisma/client";
 
-import { notFound } from "next/navigation";
-
-import { auth } from "@/auth";
+import { settingRaw } from "@/lib/settings/runtime";
 import type { SyntheticFilter } from "@/lib/synthetic";
 
 import { loadInsightRows, type InsightRange } from "./queries";
@@ -29,40 +27,8 @@ export const ROUTING_SETTING_NAMES = [
   "ROUTING_LIVE_SYNTHETIC",
 ] as const;
 
-export function parseAdminEmails(raw: string | undefined): Set<string> {
-  return new Set(
-    (raw ?? "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean),
-  );
-}
-
-export function isAdminEmail(email: string | null | undefined, raw = process.env.ADMIN_EMAILS): boolean {
-  if (!email) return false;
-  return parseAdminEmails(raw).has(email.trim().toLowerCase());
-}
-
-/**
- * The signed-in admin's email, or null for anyone else (signed out
- * included). Callers turn null into a 404 so the page's existence is not
- * revealed.
- */
-export async function getAdminEmail(): Promise<string | null> {
-  const session = await auth();
-  const email = session?.user?.email ?? null;
-  return isAdminEmail(email) ? email : null;
-}
-
-/** Page guard: a 404 for anyone who is not an admin. */
-export async function requireAdminOrNotFound(): Promise<string> {
-  const email = await getAdminEmail();
-  if (!email) notFound();
-  return email;
-}
-
-export function readRoutingSettings(env: NodeJS.ProcessEnv = process.env): Array<{ name: string; value: string }> {
-  return ROUTING_SETTING_NAMES.map((name) => ({ name, value: env[name]?.trim() || "(unset)" }));
+export function readRoutingSettings(read: (key: string) => string | undefined = settingRaw): Array<{ name: string; value: string }> {
+  return ROUTING_SETTING_NAMES.map((name) => ({ name, value: read(name)?.trim() || "(unset)" }));
 }
 
 // ─────────────────────────────────────────────────────

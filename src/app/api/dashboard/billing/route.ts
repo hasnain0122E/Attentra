@@ -18,12 +18,14 @@ import {
 import {
   parseCostAnalyticsDateRange,
 } from "@/lib/cost-intelligence/api-utils";
+import { refreshSettings } from "@/lib/settings/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
   request: NextRequest,
 ) {
+  await refreshSettings(prisma);
   try {
     const session =
       await requireAuth();

@@ -24,6 +24,7 @@
  */
 
 import type { ModelScore } from "./types";
+import { settingRaw } from "@/lib/settings/runtime";
 
 /**
  * Order fallback candidates with provider diversity.
@@ -154,8 +155,8 @@ let warnedMalformedCeiling = false;
 /** Ceiling from the environment; warns once per instance when malformed. */
 export function resolveFallbackCostCeiling(): FallbackCostCeiling | null {
   const { ceiling, malformed } = parseFallbackCostCeiling(
-    process.env.ROUTING_MAX_FALLBACK_COST_MULTIPLIER,
-    process.env.ROUTING_FALLBACK_COST_MODE
+    settingRaw("ROUTING_MAX_FALLBACK_COST_MULTIPLIER"),
+    settingRaw("ROUTING_FALLBACK_COST_MODE")
   );
 
   if (malformed && !warnedMalformedCeiling) {

@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { syncAllPricing } from "@/lib/pricing/sync-service";
 import { syncAllCatalogs } from "@/lib/catalog/sync";
+import { refreshSettings } from "@/lib/settings/store";
 
 export const dynamic = "force-dynamic";
 // Pricing pages plus three model listings can take longer than the default.
@@ -30,6 +31,8 @@ async function handlePricingSync(request: NextRequest) {
       { status: 401 }
     );
   }
+
+  await refreshSettings(prisma);
 
   try {
     const results = await syncAllPricing(prisma, "cron");

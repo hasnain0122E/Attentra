@@ -18,6 +18,7 @@ import {
 import {
   parseCostAnalyticsDateRange,
 } from "@/lib/cost-intelligence/api-utils";
+import { refreshSettings } from "@/lib/settings/store";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export async function GET(
   request: NextRequest,
   context: RouteContext,
 ) {
+  await refreshSettings(prisma);
   try {
     const businessId =
       context.params.businessId;

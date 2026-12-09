@@ -34,6 +34,8 @@ export interface InsightOutcome {
 }
 
 export interface InsightAttempt {
+  attemptNumber?: number;
+  modelId?: string;
   providerName: string;
   success: boolean;
   errorCode: string | null;
@@ -43,6 +45,8 @@ export interface InsightRow {
   id: string;
   createdAt: Date;
   status: string;
+  userId?: string | null;
+  businessId?: string | null;
   /** Answer text was empty or missing. */
   emptyResponse: boolean;
   actualCost: number | null;
@@ -98,7 +102,15 @@ export interface QualityRates {
   thumbsUp: number;
   thumbsDown: number;
   thumbsUpRate: number;
+  /** Fallbacks / requests with recorded attempts. */
   fallbackRate: number;
+  fallbacks: number;
+  /** Requests with recorded attempts (the fallback-rate denominator). */
+  withAttempts: number;
+  /** Requests without attempt rows: before attempt logging, fallback unknown. */
+  fallbackUnknown: number;
+  /** Requests with at least one empty-answer attempt / requests with attempts. */
+  emptyAnswerRate: number;
   errorRate: number;
   truncatedRate: number;
   goodAnswers: number;
@@ -142,15 +154,17 @@ export function isCompared(row: InsightRow): boolean {
   return isAnswered(row) && row.actualCost !== null && row.baselineCost !== null;
 }
 
-/** A fallback happened: recorded on the outcome, or served ≠ routed. */
-export function usedFallback(row: InsightRow): boolean {
-  if (row.outcome?.fallbackUsed) return true;
-  return (
-    isAnswered(row) &&
-    row.routedModelId !== null &&
-    row.modelId !== null &&
-    row.routedModelId !== row.modelId
-  );
+/**
+ * A fallback happened: another model was attempted after the first one.
+ * Counted only from ExecutionAttempt rows; null when the request has no
+ * attempt rows (before attempt logging), i.e. unknown.
+ */
+export function usedFallback(row: InsightRow): boolean | null {
+  if (row.attempts.length === 0) return null;
+  const ordered = [...row.attempts].sort((a, b) => (a.attemptNumber ?? 0) - (b.attemptNumber ?? 0));
+  const first = ordered[0]!.modelId;
+  if (first === undefined) return ordered.length > 1;
+  return ordered.some((a) => a.modelId !== undefined && a.modelId !== first);
 }
 
 /**
@@ -284,6 +298,9 @@ export function computeQuality(rows: InsightRow[]): QualityRates {
   let thumbsUp = 0;
   let thumbsDown = 0;
   let fallbacks = 0;
+  let withAttempts = 0;
+  let fallbackUnknown = 0;
+  let emptyAnswers = 0;
   let errors = 0;
   let truncated = 0;
   let goodAnswers = 0;
@@ -293,7 +310,13 @@ export function computeQuality(rows: InsightRow[]): QualityRates {
     actualCost += row.actualCost ?? 0;
     if (row.outcome?.rating === 1) thumbsUp += 1;
     if (row.outcome?.rating === -1) thumbsDown += 1;
-    if (usedFallback(row)) fallbacks += 1;
+    const fallback = usedFallback(row);
+    if (fallback === null) fallbackUnknown += 1;
+    else {
+      withAttempts += 1;
+      if (fallback) fallbacks += 1;
+      if (row.attempts.some((a) => a.errorCode === "EMPTY_RESPONSE")) emptyAnswers += 1;
+    }
     if (!isAnswered(row)) errors += 1;
     if (row.outcome?.truncated) truncated += 1;
     if (rowQuality(row) >= GOOD_ANSWER_QUALITY) goodAnswers += 1;
@@ -306,7 +329,11 @@ export function computeQuality(rows: InsightRow[]): QualityRates {
     thumbsUp,
     thumbsDown,
     thumbsUpRate: ratio(thumbsUp, rated),
-    fallbackRate: ratio(fallbacks, rows.length),
+    fallbackRate: ratio(fallbacks, withAttempts),
+    fallbacks,
+    withAttempts,
+    fallbackUnknown,
+    emptyAnswerRate: ratio(emptyAnswers, withAttempts),
     errorRate: ratio(errors, rows.length),
     truncatedRate: ratio(truncated, rows.length),
     goodAnswers,
@@ -484,7 +511,7 @@ export function toCsv(rows: InsightRow[]): string {
         compared ? round(row.baselineCost! - row.actualCost!) : null,
         compared ? "yes" : "no",
         row.outcome?.rating === 1 ? "up" : row.outcome?.rating === -1 ? "down" : null,
-        usedFallback(row) ? "yes" : "no",
+        usedFallback(row) === null ? "unknown" : usedFallback(row) ? "yes" : "no",
         row.outcome?.truncated ? "yes" : "no",
       ]
         .map(csvCell)

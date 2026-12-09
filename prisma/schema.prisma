@@ -30,6 +30,10 @@ model User {
   memberships Membership[]
   requests    Request[]
   apiKeys     ApiKey[]
+
+  platformAdmin PlatformAdmin?
+  adminSessions AdminSession[]
+  adminFactor   AdminFactor?
 }
 
 model Account {
@@ -331,6 +335,85 @@ model RoutingArtifact {
   metrics   Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────
+// ADMIN CONSOLE
+// ─────────────────────────────────────────────────────
+
+/// Console overrides for editable settings (registry in src/lib/settings).
+/// Value is the raw string the matching env var would hold, as JSON.
+model AppSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+/// Append-only record of admin actions, logins and setting changes.
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  actorId    String?
+  actorEmail String?
+  action     String
+  target     String?
+  before     Json?
+  after      Json?
+  ip         String?
+  note       String?  @db.Text
+
+  @@index([at])
+  @@index([action, at])
+}
+
+/// Admins beyond the ADMIN_EMAILS bootstrap list.
+model PlatformAdmin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  addedBy   String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Console session after both login steps. Only the token hash is stored.
+model AdminSession {
+  id           String    @id @default(cuid())
+  userId       String
+  tokenHash    String    @unique
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  expiresAt    DateTime
+  /// Last time a 6-digit code (or recovery code) was entered in this session.
+  lastFactorAt DateTime  @default(now())
+  ip           String?
+  userAgent    String?   @db.Text
+  revokedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Authenticator-app second factor (TOTP, RFC 6238) for one admin.
+model AdminFactor {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  /// AES-256-GCM encrypted base32 secret (ADMIN_TOTP_KEY).
+  secretEnc      String
+  confirmedAt    DateTime?
+  /// Last accepted time step; a code is never accepted twice.
+  lastUsedStep   Int?
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  /// SHA-256 hashes of unused one-time recovery codes.
+  recoveryHashes String[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 // ─────────────────────────────────────────────────────

@@ -237,7 +237,15 @@ export default function SavingsReport({ endpoint, allowSyntheticToggle = false }
                 value={quality.ratedCount > 0 ? pct(quality.thumbsUpRate) : "No ratings"}
                 note={`${quality.thumbsUp} up · ${quality.thumbsDown} down`}
               />
-              <Stat label="Fallback rate" value={pct(quality.fallbackRate)} note="Served by a backup model" />
+              <Stat
+                label="Fallback rate"
+                value={quality.withAttempts > 0 ? pct(quality.fallbackRate) : "Unknown"}
+                note={
+                  quality.fallbackUnknown > 0
+                    ? `Of ${quality.withAttempts} with attempt logs; ${quality.fallbackUnknown} older unknown`
+                    : "Another model answered after the first failed"
+                }
+              />
               <Stat label="Error rate" value={pct(quality.errorRate)} note="Failed or empty answers" />
               <Stat label="Cut-off rate" value={pct(quality.truncatedRate)} note="Answer hit the length limit" />
             </dl>

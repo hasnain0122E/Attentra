@@ -43,6 +43,7 @@ export {
   type OutcomeRowSignals,
 } from "./quality-sql";
 import { QUALITY_SQL_CASE } from "./quality-sql";
+import { settingRaw } from "@/lib/settings/runtime";
 
 /** Live aggregate query; $1 = window start. Static text, parameterized. */
 export const LIVE_QUALITY_SQL = `
@@ -142,7 +143,7 @@ export function rowsToQualityTable(
  * Live evidence from synthetic traffic (step 9): ROUTING_LIVE_SYNTHETIC =
  * include (default; the SQL is exactly as before) | exclude | only.
  */
-export function withSyntheticFilter(sql: string, raw = process.env.ROUTING_LIVE_SYNTHETIC): string {
+export function withSyntheticFilter(sql: string, raw = settingRaw("ROUTING_LIVE_SYNTHETIC")): string {
   const mode = parseSyntheticFilter(raw?.trim().toLowerCase(), "include");
   if (mode === "include") return sql;
   const clause = `AND "requestId" ${mode === "exclude" ? "NOT LIKE" : "LIKE"} '${SYNTHETIC_LIKE}'`;

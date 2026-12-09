@@ -32,6 +32,7 @@ import {
   type QualityTable,
 } from "./quality";
 import type { ModelScore } from "./types";
+import { settingRaw } from "@/lib/settings/runtime";
 
 export type BanditMode = "off" | "shadow" | "on";
 
@@ -78,13 +79,13 @@ const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
 // ── Config ─────────────────────────────────────────
 
 /** ROUTING_BANDIT_MODE → mode. Anything unknown (or unset) is "off". */
-export function banditMode(raw = process.env.ROUTING_BANDIT_MODE): BanditMode {
+export function banditMode(raw = settingRaw("ROUTING_BANDIT_MODE")): BanditMode {
   const v = (raw ?? "").trim().toLowerCase();
   return v === "shadow" || v === "on" ? v : "off";
 }
 
 /** λ: ROUTING_BANDIT_COST_WEIGHT (0–2) when valid, else per policy. */
-export function banditCostWeight(policy: string, raw = process.env.ROUTING_BANDIT_COST_WEIGHT): number {
+export function banditCostWeight(policy: string, raw = settingRaw("ROUTING_BANDIT_COST_WEIGHT")): number {
   if (raw !== undefined && raw.trim() !== "") {
     const v = Number(raw);
     if (Number.isFinite(v) && v >= 0 && v <= 2) return v;
@@ -93,7 +94,7 @@ export function banditCostWeight(policy: string, raw = process.env.ROUTING_BANDI
 }
 
 /** ROUTING_BANDIT_MAX_EXPLORE (0–1) when valid, else 0.15. */
-export function banditMaxExplore(raw = process.env.ROUTING_BANDIT_MAX_EXPLORE): number {
+export function banditMaxExplore(raw = settingRaw("ROUTING_BANDIT_MAX_EXPLORE")): number {
   if (raw !== undefined && raw.trim() !== "") {
     const v = Number(raw);
     if (Number.isFinite(v) && v >= 0 && v <= 1) return v;

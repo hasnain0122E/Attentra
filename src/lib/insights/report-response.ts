@@ -16,6 +16,7 @@ import {
   type InsightScope,
 } from "./queries";
 import { computeSavingsReport, toCsv } from "./savings";
+import { refreshSettings } from "@/lib/settings/store";
 
 export function errorJson(status: number, code: string, message: string) {
   return NextResponse.json({ success: false, error: { code, message } }, { status });
@@ -26,6 +27,7 @@ export async function savingsReportResponse(
   scope: InsightScope,
   params: URLSearchParams,
 ): Promise<NextResponse> {
+  await refreshSettings(prisma);
   const parsed = parseInsightRange(params);
   if (!parsed.success) return errorJson(400, "INVALID_DATE_RANGE", parsed.error);
 

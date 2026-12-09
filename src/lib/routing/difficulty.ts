@@ -23,6 +23,7 @@
 import weightsFile from "./difficulty-weights.json";
 import { promptDifficultyScore } from "./complexity";
 import type { DifficultyBand } from "./quality";
+import { settingRaw } from "@/lib/settings/runtime";
 
 export type DifficultyMode = "off" | "shadow" | "on";
 
@@ -52,7 +53,7 @@ export interface DifficultyInfo {
 export const DIFFICULTY_WEIGHTS = weightsFile as DifficultyWeights;
 
 /** ROUTING_DIFFICULTY_MODE → mode. Anything unknown (or unset) is "off". */
-export function difficultyMode(raw = process.env.ROUTING_DIFFICULTY_MODE): DifficultyMode {
+export function difficultyMode(raw = settingRaw("ROUTING_DIFFICULTY_MODE")): DifficultyMode {
   const v = (raw ?? "").trim().toLowerCase();
   return v === "shadow" || v === "on" ? v : "off";
 }

@@ -13,6 +13,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { SYNTHETIC_REQUEST_PREFIX, type SyntheticFilter } from "@/lib/synthetic";
 
 import { complexityToBand, type Band, type InsightRow } from "./savings";
+import { settingRaw } from "@/lib/settings/runtime";
 
 // ─────────────────────────────────────────────────────
 // DATE RANGE
@@ -106,6 +107,8 @@ export function buildInsightWhere(
 
 const insightSelect = {
   id: true,
+  userId: true,
+  businessId: true,
   createdAt: true,
   status: true,
   response: true,
@@ -173,6 +176,8 @@ export function toInsightRow(
     id: record.id,
     createdAt: record.createdAt,
     status: record.status,
+    userId: record.userId,
+    businessId: record.businessId,
     emptyResponse: !record.response?.trim(),
     actualCost: toNumber(record.actualCost),
     baselineCost: toNumber(record.baselineCost),
@@ -189,7 +194,7 @@ export function toInsightRow(
 }
 
 export interface LoadOptions {
-  /** Also load ExecutionAttempt rows (admin provider reliability). */
+  /** Load ExecutionAttempt rows (fallback rate, provider reliability). Default true. */
   withAttempts?: boolean;
 }
 
@@ -214,18 +219,24 @@ export async function loadInsightRows(
   const kept = truncated ? records.slice(0, MAX_ROWS) : records;
 
   const attemptsByRequest = new Map<string, InsightRow["attempts"]>();
-  if (options.withAttempts && kept.length > 0) {
+  if (options.withAttempts !== false && kept.length > 0) {
     const ids = kept.map((r) => r.id);
     const providers = await prisma.provider.findMany({ select: { id: true, name: true } });
     const providerName = new Map(providers.map((p) => [p.id, p.name]));
     for (let i = 0; i < ids.length; i += 1000) {
       const attempts = await prisma.executionAttempt.findMany({
         where: { requestId: { in: ids.slice(i, i + 1000) } },
-        select: { requestId: true, providerId: true, success: true, errorCode: true },
+        select: { requestId: true, attemptNumber: true, modelId: true, providerId: true, success: true, errorCode: true },
       });
       for (const a of attempts) {
         const list = attemptsByRequest.get(a.requestId) ?? [];
-        list.push({ providerName: providerName.get(a.providerId) ?? a.providerId, success: a.success, errorCode: a.errorCode });
+        list.push({
+          attemptNumber: a.attemptNumber,
+          modelId: a.modelId,
+          providerName: providerName.get(a.providerId) ?? a.providerId,
+          success: a.success,
+          errorCode: a.errorCode,
+        });
         attemptsByRequest.set(a.requestId, list);
       }
     }
@@ -253,7 +264,7 @@ export async function resolveBaselineLabel(
     });
     return business?.baselineModel?.displayName ?? null;
   }
-  const identifier = process.env.CONSUMER_BASELINE_MODEL?.trim();
+  const identifier = settingRaw("CONSUMER_BASELINE_MODEL")?.trim();
   if (!identifier) return scope.kind === "platform" ? "each request's own baseline" : null;
   const model = await prisma.model.findFirst({
     where: { modelIdentifier: identifier },

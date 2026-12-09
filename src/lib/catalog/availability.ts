@@ -18,6 +18,7 @@
  */
 
 import type { PrismaClient } from "@prisma/client";
+import { settingRaw } from "@/lib/settings/runtime";
 
 /** How long a rejected model stays out of routing before it is retried. */
 export const UNAVAILABLE_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
@@ -30,7 +31,7 @@ export const UNAVAILABLE_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
  * empty string to exempt none).
  */
 export function holdExemptProviders(): Set<string> {
-  const raw = process.env.MODEL_HOLD_EXEMPT_PROVIDERS ?? "google";
+  const raw = settingRaw("MODEL_HOLD_EXEMPT_PROVIDERS") ?? "google";
   return new Set(raw.split(",").map((p) => p.trim().toLowerCase()).filter(Boolean));
 }
 
