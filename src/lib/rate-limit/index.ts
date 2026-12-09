@@ -63,7 +63,7 @@ export class RateLimitUnavailableError extends Error {
 
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 
-const DEFAULT_LIMITS: Record<RateLimitSubject["kind"], number> = {
+export const DEFAULT_LIMITS: Record<RateLimitSubject["kind"], number> = {
   apiKey: 20,
   session: 10,
 };

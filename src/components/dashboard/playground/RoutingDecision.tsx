@@ -3,7 +3,8 @@ import {
   Brain,
   CheckCircle,
   Gauge,
-} from "@phosphor-icons/react/dist/ssr";
+  Target,
+} from "@/components/icons";
 
 import type { RoutingDisplayData } from "@/types/dashboard";
 
@@ -22,10 +23,16 @@ function buildConciseReason(routing: RoutingDisplayData): string {
   });
 }
 
+const DIFFICULTY_FROM_COMPLEXITY: Record<string, string> = { LOW: "Easy", MEDIUM: "Medium", HIGH: "Hard" };
+
 export default function RoutingDecision({
   routing,
 }: RoutingDecisionProps) {
   const selected = routing.candidates.find((c) => c.selected);
+  const quality = routing.quality;
+  const difficulty = quality
+    ? quality.difficulty[0]!.toUpperCase() + quality.difficulty.slice(1)
+    : DIFFICULTY_FROM_COMPLEXITY[routing.complexity] ?? routing.complexity;
 
   return (
     <section className="rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
@@ -81,12 +88,12 @@ export default function RoutingDecision({
             <Gauge size={13} />
 
             <span className="font-mono text-[8px] uppercase tracking-[0.1em]">
-              Complexity
+              Difficulty
             </span>
           </div>
 
           <div className="mt-2 text-[11px] font-medium text-[var(--color-foreground)]">
-            {routing.complexity}
+            {difficulty}
           </div>
         </div>
       </div>
@@ -98,8 +105,23 @@ export default function RoutingDecision({
 
         <p className="mt-2 text-[11px] leading-5 text-[var(--color-foreground-secondary)]">
           {buildConciseReason(routing)}
+          {quality?.predicted != null &&
+            ` Predicted ${Math.round(quality.predicted * 100)}% chance of a good answer (bar ${Math.round(quality.bar * 100)}%): the cheapest model likely to answer well.`}
         </p>
       </div>
+
+      {quality && (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--color-border)] p-3">
+          <Target size={13} className="text-[var(--color-accent)]" />
+          <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-[var(--color-foreground-secondary)]">
+            Predicted quality
+          </span>
+          <span className="ml-auto text-[11px] font-medium text-[var(--color-foreground)]">
+            {quality.predicted == null ? "Not enough data" : `${Math.round(quality.predicted * 100)}%`}
+            <span className="text-[var(--color-foreground-secondary)]"> · bar {Math.round(quality.bar * 100)}%</span>
+          </span>
+        </div>
+      )}
 
       {selected && (
         <div className="mt-4 grid grid-cols-2 gap-3">

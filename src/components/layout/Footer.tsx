@@ -4,10 +4,11 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import {
   ArrowUpRight,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 const productLinks = [
   { label: "Why routing", href: "#product" },
+  { label: "Results", href: "#results" },
   { label: "How it works", href: "#how-it-works" },
   { label: "Demo", href: "#product-demo" },
   { label: "Benefits", href: "#why-attentra" },
@@ -17,6 +18,7 @@ const developerLinks = [
   { label: "Documentation", href: "/docs" },
   { label: "Quickstart", href: "/docs/quickstart" },
   { label: "API reference", href: "/docs/api/chat-completions" },
+  { label: "Benchmark", href: "/docs/benchmark" },
   { label: "Pricing preview", href: "#pricing" },
 ];
 
@@ -124,24 +126,25 @@ export default function Footer() {
 
         <div className="flex flex-col gap-5 border-t border-[var(--color-border)] py-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1.5">
-            <span className="font-mono text-[8px] tracking-[0.12em] text-[var(--color-foreground-muted)]">
+            <span className="font-mono text-[10px] tracking-[0.12em] text-[var(--color-foreground-secondary)]">
               © {year} ATTENTRA
             </span>
 
-            <span className="text-[10px] text-[var(--color-foreground-muted)]">
-              Intelligent infrastructure for AI applications.
+            <span className="text-[11px] text-[var(--color-foreground-secondary)]">
+              Intelligent infrastructure for AI applications. OpenAI, Anthropic, Google and their logos are
+              trademarks of their owners, shown only to name the providers Attentra routes to.
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <span
-              className="text-[10px] text-[var(--color-foreground-muted)]"
+              className="text-[10px] text-[var(--color-foreground-secondary)]"
             >
               Privacy
             </span>
 
             <span
-              className="text-[10px] text-[var(--color-foreground-muted)]"
+              className="text-[10px] text-[var(--color-foreground-secondary)]"
             >
               Terms
             </span>
@@ -198,7 +201,7 @@ function FooterColumn({
         delay,
       }}
     >
-      <div className="font-mono text-[8px] tracking-[0.14em] text-[var(--color-foreground-muted)]">
+      <div className="font-mono text-[10px] tracking-[0.14em] text-[var(--color-foreground-secondary)]">
         {title.toUpperCase()}
       </div>
 

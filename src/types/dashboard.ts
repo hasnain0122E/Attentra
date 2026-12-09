@@ -33,6 +33,13 @@ export interface RoutingDisplayData {
   complexity: DashboardComplexity;
   projectedCost: number;
   candidates: RoutingCandidateDisplayData[];
+  /** Present when quality routing picked the model. */
+  quality?: {
+    /** Predicted chance of a good answer, 0..1 (null when unknown). */
+    predicted: number | null;
+    bar: number;
+    difficulty: "easy" | "medium" | "hard";
+  };
 }
 
 export interface ExecutionDisplayData {

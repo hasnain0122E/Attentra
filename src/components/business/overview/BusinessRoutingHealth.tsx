@@ -3,7 +3,7 @@ import {
   CheckCircle,
   Clock,
   WarningCircle,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 interface RoutingHealthData {
   successRate: number;

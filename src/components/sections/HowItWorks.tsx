@@ -1,20 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import {
-  ArrowsClockwise,
-  ArrowRight,
-  CheckCircle,
-  CurrencyDollar,
-  Funnel,
-  Gauge,
-  Lightning,
-  ListMagnifyingGlass,
-  PaperPlaneTilt,
-  Scan,
-  Sliders,
-  Sparkle,
-} from "@phosphor-icons/react";
+import { ArrowsClockwise, ArrowRight, CheckCircle, CurrencyDollar, Funnel, Gauge, Lightning, ListMagnifyingGlass, PaperPlaneTilt, Scan, Sliders, Sparkle, Target } from "@/components/icons";
 
 const stages = [
   {
@@ -30,7 +17,7 @@ const stages = [
     label: "ANALYZE",
     title: "Read the task",
     description:
-      "Attentra estimates what kind of work it is — writing, coding, reasoning — and how complex.",
+      "Attentra estimates what kind of work it is (writing, coding, reasoning) and how difficult it is.",
     icon: Scan,
   },
   {
@@ -38,7 +25,7 @@ const stages = [
     label: "SCORE",
     title: "Rank eligible models",
     description:
-      "Active models that support the task and fit the context are ranked under your policy.",
+      "Active models that fit the request are ranked by predicted answer quality and cost under your policy.",
     icon: Funnel,
   },
   {
@@ -54,7 +41,7 @@ const stages = [
     label: "RECOVER",
     title: "Fall back if needed",
     description:
-      "If that attempt fails with a recoverable error, the next eligible model — preferably on another provider — is tried.",
+      "If that attempt fails, or the answer comes back empty or cut off, it is retried with more room or sent to the next eligible model, preferably on another provider.",
     icon: ArrowsClockwise,
   },
   {
@@ -71,7 +58,7 @@ export default function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className="attentra-atmosphere attendra-atmosphere-medium relative overflow-hidden bg-white py-28 sm:py-36 lg:py-44"
+      className="attentra-atmosphere attendra-atmosphere-medium relative overflow-hidden bg-white py-24 sm:py-28 lg:py-32"
     >
       {/* =====================================================
           BACKGROUND ATMOSPHERE
@@ -102,16 +89,9 @@ export default function HowItWorks() {
             }}
             className="flex items-center justify-center gap-2"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-              <ArrowsClockwise
-                size={17}
-                weight="duotone"
-              />
-            </span>
-
-            <span className="attentra-label text-[var(--color-accent)]">
-              How it works
-            </span>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--color-foreground-secondary)]">
+              <span className="text-[var(--color-accent-deep)]">04</span> / How it works
+            </p>
           </motion.div>
 
           <motion.h2
@@ -127,7 +107,7 @@ export default function HowItWorks() {
           >
             Follow one request
             <br />
-            <span className="text-[var(--color-accent)]">
+            <span className="text-[var(--color-foreground-secondary)]">
               through Attentra.
             </span>
           </motion.h2>
@@ -148,224 +128,61 @@ export default function HowItWorks() {
           </motion.p>
         </div>
 
-        {/* =====================================================
-            ROUTING PIPELINE
-            ===================================================== */}
-
-        <div className="relative mx-auto mt-24 max-w-6xl lg:mt-28">
-          {/* STAGES */}
-
-          <div className="grid gap-16 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-14 lg:grid-cols-3 lg:gap-x-12">
-            {stages.map((stage, index) => {
-              const Icon = stage.icon;
-
-              return (
-                <motion.div
-                  key={stage.number}
-                  initial={{
-                    opacity: 0,
-                    y: 24,
-                  }}
-                  whileInView={{
-                    opacity: 1,
-                    y: 0,
-                  }}
-                  viewport={{
-                    once: true,
-                    amount: 0.3,
-                  }}
-                  transition={{
-                    duration: 0.65,
-                    delay: index * 0.12,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  className="relative text-center"
-                >
-                  {/* NODE */}
-
-                  <div className="relative z-10 mx-auto flex w-fit items-center justify-center">
-                    <div
-                      aria-hidden="true"
-                      className="absolute h-16 w-16 rounded-full bg-[var(--color-accent-soft)] opacity-60 blur-xl"
-                    />
-
-                    <motion.div
-                      whileHover={{
-                        scale: 1.04,
-                      }}
-                      transition={{
-                        duration: 0.25,
-                      }}
-                      className="relative flex h-[68px] w-[68px] items-center justify-center rounded-full border border-[var(--color-accent)]/40 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
-                    >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-                        <Icon
-                          size={21}
-                          weight="duotone"
-                        />
-                      </div>
-                    </motion.div>
-                  </div>
-
-                  {/* METADATA */}
-
-                  <div className="mt-7 flex items-center justify-center gap-3">
-                    <span className="font-mono text-[10px] font-medium tracking-[0.08em] text-[var(--color-foreground-muted)]">
-                      {stage.number}
-                    </span>
-
-                    <span className="h-px w-5 bg-[var(--color-border)]" />
-
-                    <span className="text-[10px] font-semibold tracking-[0.15em] text-[var(--color-accent)]">
-                      {stage.label}
-                    </span>
-                  </div>
-
-                  {/* TITLE */}
-
-                  <h3 className="mt-3 text-xl font-semibold tracking-[-0.035em] text-[var(--color-foreground)] sm:text-2xl">
+        {/* Pipeline: six stations on one line */}
+        <ol className="relative mx-auto mt-20 grid max-w-6xl gap-10 lg:mt-24 lg:grid-cols-6 lg:gap-6">
+          <span
+            aria-hidden
+            className="absolute bottom-4 left-[19px] top-4 w-px bg-gradient-to-b from-[var(--color-accent)] via-[var(--color-border-strong)] to-[var(--color-border)] lg:bottom-auto lg:left-5 lg:right-5 lg:top-[19px] lg:h-px lg:w-auto lg:bg-gradient-to-r"
+          />
+          {stages.map((stage) => {
+            const Icon = stage.icon;
+            return (
+              <li key={stage.number} className="group relative grid grid-cols-[40px_1fr] gap-5 lg:block">
+                <span className="relative z-10 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-background)] text-[var(--color-foreground)] transition-[border-color,color,transform] duration-200 group-hover:-translate-y-0.5 group-hover:border-[var(--color-accent)] group-hover:text-[var(--color-accent)] [--icon-node:var(--color-accent)]">
+                  <Icon size={20} />
+                </span>
+                <div className="lg:mt-6">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--color-foreground-secondary)]">
+                    <span className="text-[var(--color-accent-deep)]">{stage.number}</span> {stage.label}
+                  </p>
+                  <h3 className="mt-2 text-lg font-semibold leading-6 tracking-[-0.02em] text-[var(--color-foreground)]">
                     {stage.title}
                   </h3>
+                  <p className="mt-2 text-sm leading-6 text-[var(--color-foreground-secondary)]">{stage.description}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
 
-                  {/* DESCRIPTION */}
-
-                  <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[var(--color-foreground-secondary)]">
-                    {stage.description}
-                  </p>
-
-                  {/* MOBILE CONNECTOR */}
-
-                  {index < stages.length - 1 && (
-                    <div className="absolute -bottom-12 left-1/2 flex h-8 -translate-x-1/2 flex-col items-center sm:hidden">
-                      <div className="h-full w-px bg-[var(--color-border)]" />
-
-                      <motion.div
-                        initial={{
-                          scaleY: 0,
-                          opacity: 0,
-                        }}
-                        whileInView={{
-                          scaleY: 1,
-                          opacity: 1,
-                        }}
-                        viewport={{
-                          once: true,
-                        }}
-                        transition={{
-                          duration: 0.5,
-                          delay: 0.4 + index * 0.15,
-                        }}
-                        className="absolute inset-y-0 w-px origin-top bg-[var(--color-accent)]"
-                      />
-
-                      <div className="absolute bottom-0 h-1.5 w-1.5 rotate-45 border-b border-r border-[var(--color-accent)]" />
-                    </div>
-                  )}
-                </motion.div>
-              );
-            })}
+        {/* What the router weighs */}
+        <div className="mt-24 grid gap-12 border-t border-[var(--color-foreground)] pt-12 lg:mt-28 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--color-foreground-secondary)]">
+              What the router weighs <span className="text-[var(--color-accent-deep)]">· step 03</span>
+            </p>
+            <h3 className="mt-4 max-w-md font-display text-3xl font-semibold leading-tight tracking-[-0.035em] text-[var(--color-foreground)] sm:text-4xl">
+              Five inputs. One explainable choice.
+            </h3>
+            <p className="mt-5 max-w-md text-[15px] leading-7 text-[var(--color-foreground-secondary)]">
+              No black box: the ranking and the reason come back with the response. Latency and capability are
+              model-profile estimates, not live benchmarks. Gets better with use: it learns from real outcomes and your
+              feedback.
+            </p>
+            <p className="mt-6 flex items-start gap-2.5 text-sm font-medium text-[var(--color-foreground)]">
+              <CheckCircle size={18} className="mt-0.5 shrink-0 text-[var(--color-success)]" />
+              The cheapest model likely to answer well is used, and the reason is returned with the response.
+            </p>
           </div>
+
+          <dl className="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+            <DecisionFactor icon={<CurrencyDollar size={20} />} label="Estimated cost" description="Current provider pricing × the request's estimated tokens." />
+            <DecisionFactor icon={<Gauge size={20} />} label="Latency estimate" description="Expected speed of each model family." />
+            <DecisionFactor icon={<Sparkle size={20} />} label="Capability" description="Model tier and task support, weighted up for complex work." />
+            <DecisionFactor icon={<Target size={20} />} label="Predicted quality" description="Picks the cheapest model likely to answer well, not just the cheapest one that can." />
+            <DecisionFactor icon={<Sliders size={20} />} label="Your policy" description="balanced, cost_optimized, quality_first or speed_first shift the weights." />
+          </dl>
         </div>
-
-        {/* =====================================================
-            DECISION MATRIX
-            ===================================================== */}
-
-        <motion.div
-          initial={{
-            opacity: 0,
-            y: 30,
-          }}
-          whileInView={{
-            opacity: 1,
-            y: 0,
-          }}
-          viewport={{
-            once: true,
-            amount: 0.2,
-          }}
-          transition={{
-            duration: 0.7,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-          className="mt-24 overflow-hidden rounded-[2rem] border border-[var(--color-border)] bg-[var(--color-background)] lg:mt-28"
-        >
-          <div className="grid lg:grid-cols-[0.85fr_1.15fr]">
-            {/* LEFT */}
-
-            <div className="border-b border-[var(--color-border)] p-7 sm:p-10 lg:border-b-0 lg:border-r">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-                <ArrowsClockwise
-                  size={20}
-                  weight="duotone"
-                />
-              </div>
-
-              <div className="mt-6 text-[10px] font-semibold uppercase tracking-[0.13em] text-[var(--color-accent)]">
-                What the router weighs (step 03)
-              </div>
-
-              <h3 className="mt-3 max-w-md text-2xl font-semibold leading-tight tracking-[-0.04em] text-[var(--color-foreground)] sm:text-3xl">
-                Four inputs. One explainable choice.
-              </h3>
-
-              <p className="mt-4 max-w-md text-sm leading-6 text-[var(--color-foreground-secondary)]">
-                No black box: the ranking and the reason come back with the
-                response. Latency and capability are model-profile estimates,
-                not live benchmarks.
-              </p>
-            </div>
-
-            {/* RIGHT */}
-
-            <div className="p-7 sm:p-10">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <DecisionFactor
-                  icon={<CurrencyDollar size={16} />}
-                  label="Estimated cost"
-                  description="Current provider pricing × the request's estimated tokens."
-                />
-
-                <DecisionFactor
-                  icon={<Gauge size={16} />}
-                  label="Latency estimate"
-                  description="Expected speed of each model family."
-                />
-
-                <DecisionFactor
-                  icon={<Sparkle size={16} />}
-                  label="Capability"
-                  description="Model tier and task support, weighted up for complex work."
-                />
-
-                <DecisionFactor
-                  icon={<Sliders size={16} />}
-                  label="Your policy"
-                  description="balanced, cost_optimized, quality_first or speed_first shift the weights."
-                />
-              </div>
-
-              {/* Result */}
-
-              <div className="mt-5 flex items-center gap-3 rounded-2xl border border-[var(--color-success)]/20 bg-[var(--color-success-soft)] p-4">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[var(--color-success)]">
-                  <CheckCircle size={17} />
-                </div>
-
-                <div>
-                  <div className="text-xs font-semibold text-[var(--color-foreground)]">
-                    Explainable decision
-                  </div>
-
-                  <div className="mt-1 text-[11px] text-[var(--color-foreground-secondary)]">
-                    The top-ranked eligible model is used, and the reason is
-                    returned with the response.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.div>
 
         {/* =====================================================
             BOTTOM MESSAGE
@@ -418,30 +235,16 @@ export default function HowItWorks() {
    DECISION FACTOR
    ============================================================ */
 
-function DecisionFactor({
-  icon,
-  label,
-  description,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  description: string;
-}) {
+function DecisionFactor({ icon, label, description }: { icon: React.ReactNode; label: string; description: string }) {
   return (
-    <div className="rounded-2xl border border-[var(--color-border)] bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--color-accent)]/30 hover:shadow-[var(--shadow-sm)]">
-      <div className="flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+    <div className="group grid gap-x-6 gap-y-1 py-5 sm:grid-cols-[minmax(0,13.5rem)_1fr] sm:items-baseline">
+      <dt className="flex items-center gap-3 text-[15px] font-semibold text-[var(--color-foreground)]">
+        <span className="text-[var(--color-accent)] transition-transform duration-200 group-hover:-translate-y-0.5 [--icon-node:var(--color-foreground)]">
           {icon}
         </span>
-
-        <span className="text-sm font-semibold text-[var(--color-foreground)]">
-          {label}
-        </span>
-      </div>
-
-      <p className="mt-3 text-xs leading-5 text-[var(--color-foreground-secondary)]">
-        {description}
-      </p>
+        {label}
+      </dt>
+      <dd className="pl-8 text-sm leading-6 text-[var(--color-foreground-secondary)] sm:pl-0">{description}</dd>
     </div>
   );
 }

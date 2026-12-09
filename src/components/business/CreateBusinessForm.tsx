@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Buildings } from "@phosphor-icons/react";
+import { Buildings } from "@/components/icons";
 
 /**
  * CreateBusinessForm

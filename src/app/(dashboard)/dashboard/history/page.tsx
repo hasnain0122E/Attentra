@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import HistoryClient from "@/components/dashboard/history/HistoryClient";
 

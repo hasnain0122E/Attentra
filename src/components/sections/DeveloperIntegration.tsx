@@ -11,7 +11,9 @@ import {
   Lightning,
   Sparkle,
   TerminalWindow,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
+
+import { THREE_TIER_EXAMPLE } from "@/lib/marketing/examples";
 
 // Official OpenAI JavaScript SDK — Attentra has no SDK of its own.
 const codeExamples = {
@@ -22,7 +24,7 @@ const client = new OpenAI({
 });
 
 const response = await client.chat.completions.create({
-  model: "gpt-4.1",
+  model: "gpt-5.4",
   messages: [{ role: "user", content: "Summarize this ticket" }],
 });`,
 
@@ -41,26 +43,13 @@ const response = await client.chat.completions.create({
 console.log(response.model, response.choices[0].message.content);`,
 };
 
-const routingModels = [
-  {
-    name: "Gemini Flash",
-    reason: "Simple task · lowest estimated cost",
-    latency: "~210ms",
-    cost: "$",
-  },
-  {
-    name: "Claude Sonnet",
-    reason: "Writing task · balanced capability",
-    latency: "~480ms",
-    cost: "$$",
-  },
-  {
-    name: "GPT-4.1",
-    reason: "Complex reasoning · strongest tier",
-    latency: "~620ms",
-    cost: "$$$",
-  },
-];
+// Same illustrative line-up as the hero and product simulation (fast → strong).
+const routingModels = [...THREE_TIER_EXAMPLE].reverse().map((m) => ({
+  name: m.name,
+  reason: m.reason,
+  latency: m.latency,
+  cost: m.costBand,
+}));
 
 export default function DeveloperIntegration() {
   const [copied, setCopied] = useState(false);
@@ -129,18 +118,9 @@ export default function DeveloperIntegration() {
             }}
             className="min-w-0"
           >
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)]/10 text-[var(--color-accent)]">
-                <TerminalWindow
-                  size={15}
-                  weight="duotone"
-                />
-              </span>
-
-              <span className="attentra-label text-[var(--color-accent)]">
-                For developers
-              </span>
-            </div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-white/60">
+              <span className="text-[#e8915f]">07</span> / For developers
+            </p>
 
             <p className="mt-6 max-w-sm text-sm leading-6 text-white/60">
               Already using the OpenAI SDK? Point it at Attentra and keep

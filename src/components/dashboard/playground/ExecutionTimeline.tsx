@@ -2,7 +2,7 @@ import {
   ArrowDown,
   CheckCircle,
   WarningCircle,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import type { ExecutionAttemptDisplayData } from "@/types/dashboard";
 

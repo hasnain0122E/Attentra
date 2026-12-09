@@ -14,7 +14,7 @@ import {
   Prohibit,
   Trash,
   MagnifyingGlass,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 import type { ReactNode, FormEvent } from "react";
 

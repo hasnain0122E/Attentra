@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { CheckCircle, Key, Prohibit, Trash } from "@phosphor-icons/react/dist/ssr";
+import { CheckCircle, Key, Prohibit, Trash } from "@/components/icons";
 
 import type { BusinessApiKeyData } from "./BusinessApiKeysClient";
 

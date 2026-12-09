@@ -1,6 +1,6 @@
 "use client";
 
-import { GoogleLogo } from "@phosphor-icons/react";
+import { GoogleLogo } from "@/components/icons";
 import { signIn } from "next-auth/react";
 
 export default function GoogleButton() {

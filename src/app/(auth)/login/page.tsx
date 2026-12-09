@@ -1,7 +1,12 @@
 import AuthShell from "@/components/auth/AuthShell";
 import LoginForm from "@/components/auth/LoginForm";
+import { signInErrorMessage } from "@/components/auth/SignInError";
 
-export default function LoginPage() {
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: { error?: string | string[] };
+}) {
   return (
     <AuthShell
       title="Welcome back"
@@ -10,7 +15,7 @@ export default function LoginPage() {
       bottomLinkText="Create one"
       bottomLinkHref="/signup"
     >
-      <LoginForm />
+      <LoginForm error={signInErrorMessage(searchParams.error)} />
     </AuthShell>
   );
 }

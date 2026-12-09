@@ -7,7 +7,7 @@ import {
   ArrowUp,
   Receipt,
   Percent,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 import {
   useCallback,

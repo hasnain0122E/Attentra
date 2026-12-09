@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Check, Copy } from "@phosphor-icons/react";
+import { Check, Copy } from "@/components/icons";
 
 interface CreatedBusinessKeyModalProps {
   rawKey: string;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight } from "@/components/icons";
 
 import Link from "next/link";
 
@@ -212,21 +212,36 @@ export default function BusinessOverviewClient() {
         ))}
       </section>
 
-      {/* Organization cost intelligence (already real) */}
-      <BusinessCostIntelligence />
-
       {isEmpty ? (
         <section className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-14 text-center">
           <div className="font-reservation text-[25px] text-[var(--color-foreground)]">
-            No organization data yet.
+            Send your first request.
           </div>
-          <p className="mx-auto mt-2 max-w-[520px] text-[10px] leading-5 text-[var(--color-foreground-secondary)]">
-            Model usage, routing health, and recent requests will appear here
-            once your workspace starts processing requests through Attentra.
+          <p className="mx-auto mt-2 max-w-[520px] text-[11px] leading-5 text-[var(--color-foreground-secondary)]">
+            Create a business API key and call Attentra with the OpenAI SDK.
+            Cost, savings, routing health and recent requests appear here after
+            the first one.
           </p>
+          <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row">
+            <Link
+              href="/business/api-keys"
+              className="inline-flex items-center justify-center rounded-full bg-[var(--color-foreground)] px-5 py-2.5 text-[11px] font-medium text-white transition hover:opacity-90"
+            >
+              Create an API key
+            </Link>
+            <Link
+              href="/docs/quickstart"
+              className="inline-flex items-center justify-center rounded-full border border-[var(--color-border)] px-5 py-2.5 text-[11px] font-medium text-[var(--color-foreground)] transition hover:border-[var(--color-border-strong)]"
+            >
+              Read the quickstart
+            </Link>
+          </div>
         </section>
       ) : (
         <>
+          {/* Organization cost intelligence (already real) */}
+          <BusinessCostIntelligence />
+
           {/* Model + routing */}
           <section className="grid gap-4 lg:grid-cols-[1.35fr_0.75fr]">
             <BusinessModelDistribution items={data!.modelUsage} />

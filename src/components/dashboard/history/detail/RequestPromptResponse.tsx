@@ -5,7 +5,7 @@ import { useState } from "react";
 import {
   Check,
   Copy,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 import type { RequestHistoryItem } from "@/lib/dashboard/history-data";
 

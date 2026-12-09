@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy } from "@phosphor-icons/react";
+import { Check, Copy } from "@/components/icons";
 
 import { highlight, type DocsLanguage, type TokenKind } from "@/lib/docs/highlight";
 

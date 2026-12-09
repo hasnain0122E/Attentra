@@ -21,10 +21,26 @@ const mono = JetBrains_Mono({
   variable: '--font-mono',
 });
 
+const TITLE = "Attentra — Top-model answers. Up to 44% lower cost.";
+const DESCRIPTION =
+  "One API, many models, smarter routing. Attentra weighs each request's task, difficulty, predicted answer quality and cost, picks the cheapest model from OpenAI, Anthropic or Google likely to answer well, and retries or reroutes failed and blank answers. 44% cheaper than always using Claude Sonnet 5 on our benchmark.";
+
 export const metadata: Metadata = {
-  title: 'Attentra — One API. Many models. Smarter routing.',
-  description:
-    'Attentra is an OpenAI-compatible AI gateway. For each request it weighs the task, its complexity and the estimated cost, picks an eligible model from OpenAI, Anthropic or Google, falls back to another provider if one fails, and records why — with the calculated cost of every request.',
+  metadataBase: new URL("https://attentra-nine.vercel.app"),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "Attentra",
+    title: TITLE,
+    description: DESCRIPTION,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -327,6 +327,18 @@ function buildSuccessResponse(
       complexity: plan.complexity,
       projectedCost: plan.projectedCost,
 
+      // Predicted answer quality of the selected model, when quality routing chose it.
+      ...(routingDecision?.quality?.mode === "on" && !explicitModel
+        ? {
+            quality: {
+              predicted:
+                routingDecision.quality.predictions.find((p) => p.modelId === plan.primary.modelId)?.p ?? null,
+              bar: routingDecision.quality.bar,
+              difficulty: routingDecision.quality.band,
+            },
+          }
+        : {}),
+
       candidates,
     },
 

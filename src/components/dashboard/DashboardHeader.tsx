@@ -3,7 +3,7 @@
 import {
   Bell,
   List,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 import { usePathname } from "next/navigation";
 

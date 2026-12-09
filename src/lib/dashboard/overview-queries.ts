@@ -9,6 +9,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { fallbackAttemptsInclude, fallbackFromAttempts, fallbackRatePct } from "@/lib/dashboard/fallback";
 
 import type { PersistedCandidateData } from "@/lib/routing/persistence";
 
@@ -148,24 +149,13 @@ export async function fetchOverviewData(
       selectedModel: {
         include: { provider: true },
       },
+      ...fallbackAttemptsInclude,
     },
   });
 
   // ── Fallback rate ───────────────────────────────
-  let fallbackCount = 0;
-  for (const req of requestsWithRouting) {
-    if (
-      req.routingDecision?.selectedModelId &&
-      req.selectedModelId &&
-      req.routingDecision.selectedModelId !== req.selectedModelId
-    ) {
-      fallbackCount++;
-    }
-  }
-
-  const fallbackRate = totalRequests > 0
-    ? (fallbackCount / totalRequests) * 100
-    : 0;
+  // Counted from execution attempts only, among requests that have them.
+  const fallbackRate = fallbackRatePct(requestsWithRouting);
 
   // ── Routing health ──────────────────────────────
   const successCount = requestsWithRouting.filter(
@@ -216,10 +206,7 @@ export async function fetchOverviewData(
       routedProvider = executedModel.provider.name;
     }
 
-    const fallbackUsed =
-      routedModelId !== null &&
-      executedModelId !== null &&
-      routedModelId !== executedModelId;
+    const fallbackUsed = fallbackFromAttempts(req.attempts);
 
     let statusLabel: string;
     if (req.status === "SUCCESS" && !fallbackUsed) {

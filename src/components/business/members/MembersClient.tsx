@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { UsersThree } from "@phosphor-icons/react";
+import { UsersThree } from "@/components/icons";
 
 import { useBusiness } from "@/components/business/BusinessContext";
 

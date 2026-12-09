@@ -22,7 +22,7 @@ import {
   SignOut,
   UsersThree,
   X,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 import { signOut } from "next-auth/react";
 

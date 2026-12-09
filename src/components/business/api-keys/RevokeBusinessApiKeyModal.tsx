@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { Warning, X } from "@phosphor-icons/react";
+import { Warning, X } from "@/components/icons";
 
 interface RevokeBusinessApiKeyModalProps {
   keyName: string;

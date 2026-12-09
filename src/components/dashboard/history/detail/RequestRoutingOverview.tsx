@@ -3,7 +3,7 @@ import {
   Brain,
   CheckCircle,
   CirclesThreePlus,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import type { ReactNode } from "react";
 

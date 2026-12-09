@@ -160,18 +160,24 @@ describe("mapRequestToHistoryItem transparency", () => {
     expect(item.attempts[0].errorMessage).toBeUndefined();
   });
 
-  it("selected vs executed model and fallback indicator, without invented errors", () => {
-    const item = mapRequestToHistoryItem(
-      makeRequest({
-        selectedModelId: "m2",
-        selectedModel: {
-          id: "m2",
-          displayName: "Model Two",
-          modelIdentifier: "model-two",
-          provider: { id: "p2", name: "anthropic" },
-        },
-      }),
-    );
+  const executedOnM2 = {
+    selectedModelId: "m2",
+    selectedModel: {
+      id: "m2",
+      displayName: "Model Two",
+      modelIdentifier: "model-two",
+      provider: { id: "p2", name: "anthropic" },
+    },
+  };
+
+  it("selected vs executed model and fallback indicator from attempt logs, without invented errors", () => {
+    const item = mapRequestToHistoryItem({
+      ...makeRequest(executedOnM2),
+      attempts: [
+        { attemptNumber: 1, modelId: "m1" },
+        { attemptNumber: 2, modelId: "m2" },
+      ],
+    });
     expect(item.fallbackUsed).toBe(true);
     expect(item.status).toBe("FALLBACK");
     expect(item.executedModel).toBe("Model Two");
@@ -181,6 +187,24 @@ describe("mapRequestToHistoryItem transparency", () => {
     expect(item.attempts[0].errorCode).toBeUndefined();
     expect(item.attempts[0].retryable).toBeUndefined();
     expect(item.attempts[1].success).toBe(true);
+  });
+
+  it("no fallback label without attempt logs, even when routed differs from executed", () => {
+    const item = mapRequestToHistoryItem(makeRequest(executedOnM2));
+    expect(item.fallbackUsed).toBe(false);
+    expect(item.status).toBe("SUCCESS");
+    expect(item.executedModel).toBe("Model Two");
+  });
+
+  it("a retry on the same model is not a fallback", () => {
+    const item = mapRequestToHistoryItem({
+      ...makeRequest(executedOnM2),
+      attempts: [
+        { attemptNumber: 1, modelId: "m2" },
+        { attemptNumber: 2, modelId: "m2" },
+      ],
+    });
+    expect(item.fallbackUsed).toBe(false);
   });
 
   it("keeps the original stored prompt unchanged", () => {

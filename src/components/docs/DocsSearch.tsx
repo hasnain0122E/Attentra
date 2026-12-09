@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { MagnifyingGlass, X } from "@phosphor-icons/react";
+import { MagnifyingGlass, X } from "@/components/icons";
 
 import type { DocsSearchEntry } from "@/lib/docs/navigation";
 import { searchDocs } from "@/lib/docs/search";

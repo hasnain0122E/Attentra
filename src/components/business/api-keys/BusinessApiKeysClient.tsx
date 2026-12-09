@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Key, Plus, ShieldCheck } from "@phosphor-icons/react";
+import { Key, Plus, ShieldCheck } from "@/components/icons";
 
 import { useBusiness } from "@/components/business/BusinessContext";
 

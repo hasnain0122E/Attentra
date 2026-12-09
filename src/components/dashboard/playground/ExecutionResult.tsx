@@ -2,7 +2,7 @@ import {
   ArrowsClockwise,
   CheckCircle,
   Lightning,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import type { ExecutionDisplayData } from "@/types/dashboard";
 

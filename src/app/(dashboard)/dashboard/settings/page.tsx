@@ -7,7 +7,7 @@ import {
   Receipt,
   ShieldCheck,
   UserCircle,
-} from "@phosphor-icons/react/dist/ssr";
+} from "@/components/icons";
 
 import { auth } from "@/auth";
 

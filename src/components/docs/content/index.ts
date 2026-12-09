@@ -16,6 +16,7 @@ import {
   GuideConversationHistory,
   GuideUsageAndCosts,
 } from "./Guides";
+import { ApiFeedback, Benchmark } from "./Measured";
 import { SdkCurl, SdkJavaScript, SdkPython } from "./Sdks";
 
 /** Page content keyed by slug path ("" = /docs). Must cover every DOCS_PAGES entry. */
@@ -37,6 +38,8 @@ export const DOCS_CONTENT: Record<string, ComponentType> = {
   "api/chat-completions": ApiChatCompletions,
   "api/parameters": ApiParameters,
   "api/responses": ApiResponses,
+  "api/feedback": ApiFeedback,
+  benchmark: Benchmark,
   "api/errors": ApiErrors,
   "api/rate-limits": ApiRateLimits,
   limitations: Limitations,

@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import type { RequestHistoryItem } from "@/lib/dashboard/history-data";
 
 import { mapRequestToHistoryItem } from "./request-mapping";
+import { fallbackAttemptsInclude } from "./fallback";
 import { whyFromRequest, whyInclude } from "@/lib/insights/why";
 
 // ─────────────────────────────────────────────────────
@@ -32,6 +33,7 @@ export async function fetchUserRequests(userId: string): Promise<RequestHistoryI
       selectedModel: {
         include: { provider: true },
       },
+      ...fallbackAttemptsInclude,
     },
   });
 

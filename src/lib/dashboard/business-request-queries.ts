@@ -18,6 +18,7 @@ import { prisma } from "@/lib/prisma";
 import type { RequestHistoryItem } from "@/lib/dashboard/history-data";
 
 import { mapRequestToHistoryItem, type RequestWithRelations } from "./request-mapping";
+import { fallbackAttemptsInclude, type FallbackAttempt } from "./fallback";
 
 /** Business request item with requester attribution. */
 export interface BusinessRequestHistoryItem extends RequestHistoryItem {
@@ -33,7 +34,7 @@ type BusinessRequestWithRelations = Prisma.RequestGetPayload<{
     selectedModel: { include: { provider: true } };
     apiKey: true;
   };
-}>;
+}> & { attempts?: FallbackAttempt[] };
 
 import type { Prisma } from "@prisma/client";
 import { whyFromRequest, whyInclude } from "@/lib/insights/why";
@@ -85,6 +86,7 @@ export async function fetchBusinessRequests(
         include: { provider: true },
       },
       apiKey: true,
+      ...fallbackAttemptsInclude,
     },
   });
 

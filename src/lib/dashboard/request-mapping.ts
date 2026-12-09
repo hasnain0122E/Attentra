@@ -20,6 +20,7 @@ import type {
 } from "@/lib/dashboard/history-data";
 
 import type { PersistedCandidateData } from "@/lib/routing/persistence";
+import { fallbackFromAttempts, type FallbackAttempt } from "@/lib/dashboard/fallback";
 
 /** Request with the relations we include in history queries. */
 export type RequestWithRelations = Prisma.RequestGetPayload<{
@@ -27,7 +28,10 @@ export type RequestWithRelations = Prisma.RequestGetPayload<{
     routingDecision: true;
     selectedModel: { include: { provider: true } };
   };
-}>;
+}> & {
+  /** ExecutionAttempt rows, when the query loaded them (fallback label). */
+  attempts?: FallbackAttempt[];
+};
 
 /**
  * Parse the candidateModels JSON from a RoutingDecision.
@@ -62,7 +66,7 @@ export function parseCandidateModels(
  * Key decisions:
  *   - Routed model comes from RoutingDecision.selectedModelId
  *   - Executed model comes from Request.selectedModelId
- *   - fallbackUsed is inferred: routed model ≠ executed model
+ *   - fallbackUsed comes from ExecutionAttempt rows only (no rows → no label)
  *   - Attempts are reconstructed from routed/executed models only (no per-attempt persistence; no invented errors)
  *
  * This mapper is shared between consumer and business query layers.
@@ -104,10 +108,7 @@ export function mapRequestToHistoryItem(
   const executedProvider = executedModel?.provider.name ?? undefined;
 
   // ── Fallback inference ────────────────────────────
-  const fallbackUsed =
-    routedModelId !== null &&
-    executedModelId !== null &&
-    routedModelId !== executedModelId;
+  const fallbackUsed = fallbackFromAttempts(request.attempts);
 
   // ── Status ────────────────────────────────────────
   let status: RequestStatus;

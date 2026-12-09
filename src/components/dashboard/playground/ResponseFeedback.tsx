@@ -5,7 +5,7 @@ import {
   ArrowsClockwise,
   ThumbsDown,
   ThumbsUp,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 interface ResponseFeedbackProps {
   requestId: string;

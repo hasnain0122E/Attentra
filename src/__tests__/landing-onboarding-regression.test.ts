@@ -14,6 +14,7 @@ const read = (path: string) => readFileSync(path, "utf-8");
 const PAGE = "src/app/(marketing)/page.tsx";
 const SECTIONS = [
   "Hero",
+  "MeasuredResults",
   "RoutingEngine",
   "ModelFragmentation",
   "HowItWorks",
@@ -27,10 +28,11 @@ const LAYOUT = ["src/components/layout/Navbar.tsx", "src/components/layout/Foote
 const LANDING = [...SECTIONS, ...LAYOUT];
 
 describe("landing page composition", () => {
-  it("renders the eight-section narrative in order", () => {
+  it("renders the nine-section narrative in order", () => {
     const page = read(PAGE);
     const order = [
       "<Hero />",
+      "<MeasuredResults />",
       "<ModelFragmentation />",
       "<HowItWorks />",
       "<ProductDemo />",

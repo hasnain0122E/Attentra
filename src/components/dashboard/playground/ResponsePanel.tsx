@@ -5,7 +5,7 @@ import {
   Check,
   Copy,
   Sparkle,
-} from "@phosphor-icons/react";
+} from "@/components/icons";
 
 interface ResponsePanelProps {
   content: string;
